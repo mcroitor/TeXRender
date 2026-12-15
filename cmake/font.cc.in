@@ -1,0 +1,3 @@
+namespace texrender::internal {
+extern const unsigned char kFont[] = {@data@};
+}

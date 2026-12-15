@@ -1,0 +1,41 @@
+#ifndef TEXRENDER_INTERNAL_H_
+#define TEXRENDER_INTERNAL_H_
+#include "texrender/render.h"
+
+namespace texrender::internal {
+extern const unsigned char kFont[];
+constexpr std::size_t kMaxBytes = 32 * 1024 * 1024;
+constexpr bool Fits(std::size_t used, std::size_t extra) {
+  return used <= kMaxBytes && extra <= kMaxBytes - used;
+}
+constexpr bool ValidCanvas(int width, int height) {
+  return width > 0 && height > 0 && width <= 8192 && height <= 8192 &&
+         width * height <= 16777216;
+}
+
+enum class Kind { kGlyph, kRow, kFraction, kRoot };
+struct Node {
+  Kind kind = Kind::kGlyph;
+  int symbol = 0;
+  std::vector<Node> children;
+  // One optional node per slot, stored by value.
+  std::vector<Node> upper, lower;
+};
+std::variant<Node, Error> Parse(std::string_view input);
+
+// Ink rectangles use exclusive right and bottom coordinates.
+struct Shape {
+  int left, top, right, bottom;
+  int glyph = 0;     // Zero denotes a solid rule.
+  int x = 0, y = 0;  // Origin of the untrimmed glyph.
+  float sx = 0, sy = 0;
+};
+struct Box {
+  int width = 0, top = 0, bottom = 0;
+  std::vector<Shape> shapes;
+  void Place(Box child, int dx, int dy);
+};
+using Measure = Box (*)(int symbol, int em, int stretch);
+Box Layout(const Node& node, int em, Measure measure);
+}  // namespace texrender::internal
+#endif
