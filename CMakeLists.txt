@@ -28,7 +28,7 @@ target_include_directories(TeXRender PUBLIC
   "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
 target_include_directories(TeXRender SYSTEM PRIVATE third_party)
 target_compile_options(TeXRender PRIVATE -Wall -Wextra)
-set_target_properties(TeXRender PROPERTIES DEBUG_POSTFIX d)
+set_target_properties(TeXRender PROPERTIES DEBUG_POSTFIX d POSITION_INDEPENDENT_CODE ON)
 add_subdirectory(cli)
 
 include(CTest)

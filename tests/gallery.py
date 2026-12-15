@@ -52,6 +52,16 @@ def bounds(expr, *args):
     return result
 
 
+for size in ("32", "64"):
+    for expr, stride, direction in (("a_i^2+b_i^2=c_i^2", 4, -1),
+                                    ("x_a+x_b+x_c", 3, 1)):
+        paths = ET.fromstring(render(expr, "svg", "--size", size))[0]
+        ys = [int(re.match(r"translate\(-?\d+ (-?\d+)\)", p.get("transform"))[1])
+              for p in paths]
+        shifts = [ys[i+1] - ys[i] for i in range(0, len(ys), stride)]
+        assert len(shifts) == 3 and all(direction*y > 0 for y in shifts)
+        assert max(shifts) - min(shifts) <= 1, (expr, size, shifts)
+
 for op in (r"\sum", r"\int", r"\prod", r"\bigcap", r"\bigcup", "x"):
     base, upper, lower = bounds(op + "^n_i")
     assert base[2] <= min(upper[0], lower[0])
@@ -84,8 +94,9 @@ for fmt in ("png", "jpeg", "svg"):
                             "--padding", "12", "--background", "#ccddff"), fmt)
     assert colored.width > 48 and colored.height > 50
     assert all(abs(a-b) < 6 for a, b in zip(colored.getpixel((0, 0)), (204, 221, 255, 255)))
+    pixels = colored.get_flattened_data() if hasattr(colored, "get_flattened_data") else colored.getdata()
     assert min(sum(abs(a-b) for a, b in zip(px, (24, 49, 83, 255)))
-               for px in colored.getdata()) < 10
+               for px in pixels) < 10
     default = decode(render("E", fmt), fmt)
     padded = decode(render("E", fmt, "--padding", "12"), fmt)
     assert padded.size == (default.width+16, default.height+16)

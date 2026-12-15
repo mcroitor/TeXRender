@@ -212,9 +212,9 @@ if the release already exists.
 
 [GitHub Actions](https://github.com/mcroitor/TeXRender/actions/workflows/ci.yml)
 runs on pushes to `main`, pull requests targeting `main`, and manual runs.
-Each platform builds and tests Debug and Release. Linux
-also runs AddressSanitizer, UndefinedBehaviorSanitizer, and the image checks
-in `tests/gallery.py`.
+Each platform builds and tests Debug and Release and runs the image and layout
+checks in `tests/gallery.py`. Linux also runs AddressSanitizer and
+UndefinedBehaviorSanitizer and links a loadable module against the extracted package.
 
 Open a run and scroll to **Artifacts**. Downloads are available for 14 days:
 
@@ -222,7 +222,7 @@ Open a run and scroll to **Artifacts**. Downloads are available for 14 days:
 |---|---|
 | `TeXRender-linux-x86_64.tar.gz` | Linux Release installation |
 | `TeXRender-windows-ucrt64-x86_64.zip` | Windows Release installation for MSYS2 UCRT64 |
-| `TeXRender-gallery` | Six formulas in SVG, PNG, and JPEG, plus a preview sheet |
+| `TeXRender-gallery-Linux`, `TeXRender-gallery-Windows-UCRT64` | Six formulas in SVG, PNG, and JPEG, plus a preview sheet per platform |
 
 Each package contains the static library, CLI, public header, CMake package
 files, and licenses. See [runtime dependencies](#runtime-dependencies) for the

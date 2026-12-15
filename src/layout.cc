@@ -76,15 +76,19 @@ Box Base(const Node& node, int em, Measure measure) {
 Box Layout(const Node& node, int em, Measure measure) {
   Box box = Base(node, em, measure);
   const int x = box.width + std::max(1, em / 16);
-  const int top = box.top, bottom = box.bottom;
+  // Use common baselines for ordinary glyphs. Allow extra clearance for
+  // tall bases and scripts extending beyond the usual ascender/descender.
+  const int rise = std::max((em + 1) / 2, -box.top - em / 4);
+  const int drop = std::max((em + 2) / 4, box.bottom);
+  const int script_em = Smaller(em);
   if (!node.upper.empty()) {
-    auto script = Layout(node.upper.front(), Smaller(em), measure);
-    int y = std::min(-em / 3, top + em / 5) - script.bottom;
+    auto script = Layout(node.upper.front(), script_em, measure);
+    int y = -rise - std::max(0, script.bottom - script_em / 5);
     box.Place(std::move(script), x, y);
   }
   if (!node.lower.empty()) {
-    auto script = Layout(node.lower.front(), Smaller(em), measure);
-    int y = std::max(-em / 8, bottom - em / 5) - script.top;
+    auto script = Layout(node.lower.front(), script_em, measure);
+    int y = drop + std::max(0, -script.top - (3 * script_em + 3) / 4);
     box.Place(std::move(script), x, y);
   }
   return box;
