@@ -62,6 +62,12 @@ for size in ("32", "64"):
         assert len(shifts) == 3 and all(direction*y > 0 for y in shifts)
         assert max(shifts) - min(shifts) <= 1, (expr, size, shifts)
 
+# At small sizes two nested scripts reach the minimum em.
+for size in ("8", "9", "10"):
+    for expr in ("x^{x^{x^p_T}}", "x^{x^{x_T^p}}"):
+        *_, upper, lower = bounds(expr, "--size", size)
+        assert upper[3] < lower[1], (expr, size, upper, lower)
+
 for op in (r"\sum", r"\int", r"\prod", r"\bigcap", r"\bigcup", "x"):
     base, upper, lower = bounds(op + "^n_i")
     assert base[2] <= min(upper[0], lower[0])

@@ -81,14 +81,18 @@ Box Layout(const Node& node, int em, Measure measure) {
   const int rise = std::max((em + 1) / 2, -box.top - em / 4);
   const int drop = std::max((em + 2) / 4, box.bottom);
   const int script_em = Smaller(em);
+  int upper_bottom = 0;
   if (!node.upper.empty()) {
     auto script = Layout(node.upper.front(), script_em, measure);
     int y = -rise - std::max(0, script.bottom - script_em / 5);
+    upper_bottom = y + script.bottom;
     box.Place(std::move(script), x, y);
   }
   if (!node.lower.empty()) {
     auto script = Layout(node.lower.front(), script_em, measure);
     int y = drop + std::max(0, -script.top - (3 * script_em + 3) / 4);
+    // A pair of 5 px scripts can otherwise share a pixel row after rounding.
+    if (!node.upper.empty()) y = std::max(y, upper_bottom + 1 - script.top);
     box.Place(std::move(script), x, y);
   }
   return box;
