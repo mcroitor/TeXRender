@@ -18,6 +18,11 @@ def verify(prefix, work):
     source.mkdir()
     for name in ("CMakeLists.txt", "main.cc"):
         shutil.copyfile(Path("cli") / name, source / name)
+    if sys.platform == "linux":
+        # Link the same API consumer as a plugin to catch non-PIC archives.
+        with (source / "CMakeLists.txt").open("a", encoding="utf-8") as cmake:
+            cmake.write("\nadd_library(plugin MODULE main.cc)\n"
+                        "target_link_libraries(plugin PRIVATE TeXRender::TeXRender)\n")
     build = work / "consumer"
     run("cmake", "-S", source, "-B", build, "-G", "Ninja",
         "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=g++",

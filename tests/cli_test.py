@@ -47,21 +47,31 @@ class Cli(unittest.TestCase):
 
     def test_errors(self):
         for args in [[], ["x"], ["--format", "jpg", "x"], ["--format", "svg", "x", "y"],
-                     ["--format", "svg", "--size", "9x", "x"], ["--format", "png", "x^"],
+                     ["--format", "svg", "--size", "9x", "x"],
+                     ["--format", "svg", "--size", "7", "x"],
+                     ["--format", "svg", "--padding", "-1", "x"],
+                     ["--format", "svg", "--padding", "1025", "x"],
                      ["--format", "svg", "--format", "svg", "x"],
                      ["--format", "jpeg", "--color", "white", "x"],
                      ["--format", "svg", "--unknown", "1", "x"]]:
-            self.file.unlink(missing_ok=True)
-            for exists in (False, True):
+            self.check_error(args, 2)
+        self.check_error(["--format", "png", "x^"], 3)
+        p = self.invoke("--output", self.root, "--format", "svg", "x")
+        self.assertEqual(p.returncode, 4)
+        self.assertTrue(p.stderr and not p.stdout)
+
+    def check_error(self, args, code):
+        self.file.unlink(missing_ok=True)
+        for exists in (False, True):
+            with self.subTest(args=args, exists=exists):
                 if exists:
                     self.file.write_bytes(b"keep")
                 p = self.invoke("--output", self.file, *args)
-                self.assertTrue(p.returncode and p.stderr and not p.stdout)
+                self.assertEqual(p.returncode, code)
+                self.assertTrue(p.stderr and not p.stdout)
                 self.assertEqual(self.file.exists(), exists)
                 if exists:
                     self.assertEqual(self.file.read_bytes(), b"keep")
-        p = self.invoke("--output", self.root, "--format", "svg", "x")
-        self.assertTrue(p.returncode and p.stderr and not p.stdout)
 
 
 unittest.main(argv=sys.argv[:1])

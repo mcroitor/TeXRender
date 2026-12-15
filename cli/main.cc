@@ -127,7 +127,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "%s", error->message.c_str());
     if (error->position) std::fprintf(stderr, " at byte %zu", *error->position);
     std::fputc('\n', stderr);
-    return 3;
+    return error->code == texrender::ErrorCode::kInvalidOption ? 2 : 3;
   }
   if (!Write(a, std::get<texrender::Image>(result))) {
     std::fprintf(stderr, "Cannot write image\n");
