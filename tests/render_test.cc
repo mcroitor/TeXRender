@@ -4,7 +4,7 @@
 #include <fstream>
 #include <iostream>
 
-#include "internal.h"
+#include "commands.h"
 
 namespace {
 using namespace texrender;
@@ -46,6 +46,13 @@ void Limits() {
   Bad("x\xff", ErrorCode::kSyntax, 1);
   Bad(std::string("x\0y", 3), ErrorCode::kSyntax, 1);
   Bad("\\frac{1}", ErrorCode::kSyntax, 8);
+  Bad("'x", ErrorCode::kSyntax, 0);
+  Bad("x''^2", ErrorCode::kSyntax, 3);
+  Bad("\\mathcal{a}", ErrorCode::kSyntax, 9);
+  Bad("\\operatorname{}", ErrorCode::kSyntax, 14);
+  Bad("\\mathrm{a+b}", ErrorCode::kSyntax, 9);
+  Bad("\\quad", ErrorCode::kSyntax, 5);
+  Bad("x^\\!", ErrorCode::kSyntax, 4);
   Good(std::string(4095, ' ') + "x");
   Bad(std::string(4097, 'x'), ErrorCode::kLimit, 4096);
   Good(std::string(32, '{') + "x" + std::string(32, '}'));
@@ -73,11 +80,30 @@ void Limits() {
 }
 void Examples() {
   for (auto text :
-       {"E=mc^2", "a_i^2+b_i^2=c_i^2", "(x^2)^\\frac{3}{2}=x^3",
+       {"E=mc^2",
+        "a_i^2+b_i^2=c_i^2",
+        "(x^2)^\\frac{3}{2}=x^3",
         "x_{1,2}=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}",
-        "\\frac{1}{1+\\frac{1}{x}}", "\\sqrt{\\frac{\\alpha^2+\\beta^2}{\\pi}}",
+        "\\frac{1}{1+\\frac{1}{x}}",
+        "\\sqrt{\\frac{\\alpha^2+\\beta^2}{\\pi}}",
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,+-=()",
-        "\\gamma\\theta\\Delta\\cdot\\times\\leq\\geq\\neq\\approx\\dots"}) {
+        "\\gamma\\theta\\Delta\\cdot\\times\\leq\\geq\\neq\\approx\\dots",
+        R"(\sin^2 x+\cos^2 x=1)",
+        R"(\lim_{x\to 0}\frac{\sin x}{x}=1)",
+        R"(e^{i\pi}+1=0)",
+        R"(\sum_{n=1}^{\infty}\frac{1}{n^2}=\frac{\pi^2}{6})",
+        R"(\int_0^{\pi}\sin x\,dx=2)",
+        R"(\frac{\partial f}{\partial x}=2x)",
+        R"(\forall x\in\mathbb{R},\quad x^2\geq 0)",
+        R"(A\cap(B\cup C)=(A\cap B)\cup(A\cap C))",
+        R"(\neg(A\land B)\equiv\neg A\lor\neg B)",
+        R"(f:A\to B,\quad x\mapsto x^2)",
+        R"(T(n)=\mathcal{O}(n\log n))",
+        R"(P(A\cup B)=P(A)+P(B)-P(A\cap B))",
+        R"(\lambda=\frac{c}{\nu})",
+        R"(n!=\prod_{i=1}^{n}i)",
+        R"(f''(x):[a;b],|x|<a/b*c>0\{\}\%\#\&\_)",
+        R"(\operatorname{rank}(A)+\log_2 n+\mathbf{v}\,\mathrm{kg})"}) {
     auto svg = Good(text);
     CHECK(svg.baseline > 0 && svg.height >= svg.baseline);
     for (auto format : {Format::kJpeg, Format::kPng}) {
@@ -97,6 +123,35 @@ void Examples() {
     CHECK(both.bytes == Good(op + "_i^n").bytes);
   }
 }
+void Vocabulary() {
+  for (auto symbol : catalog::symbols) Good("\\" + std::string(symbol.name));
+  for (auto function : catalog::functions)
+    Good("\\" + std::string(function) + "_i^2 x");
+  std::string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  Good("\\mathcal{" + alphabet + "}");
+  alphabet += "abcdefghijklmnopqrstuvwxyz0123456789";
+  for (std::string style : {"\\mathbf", "\\mathbb", "\\mathrm"})
+    Good(style + "{" + alphabet + "}");
+  CHECK(Good("\\sin").bytes == Good("\\mathrm{sin}").bytes);
+  CHECK(Good("\\sin").bytes != Good("sin").bytes);
+  CHECK(Good("\\sin^2 x").bytes == Good("\\operatorname{sin}^2 x").bytes);
+  CHECK(Good("\\le\\ne\\ge\\to").bytes ==
+        Good("\\leq\\neq\\geq\\rightarrow").bytes);
+  CHECK(Good("f''_i").bytes == Good("f_i''").bytes);
+  CHECK(Good("f''").width > Good("f'").width);
+  Options o;
+  o.font_size = 36;
+  o.padding = 0;
+  auto width = [&](std::string s) { return Good(s, Format::kSvg, o).width; };
+  CHECK(width("x\\,y") == width("xy") + 6);
+  CHECK(width("x\\:y") == width("xy") + 8);
+  CHECK(width("x\\;y") == width("xy") + 10);
+  CHECK(width("x\\!y") == width("xy") - 6);
+  CHECK(width("x\\quad y") == width("xy") + 36);
+  CHECK(width("x\\qquad y") == width("xy") + 72);
+  CHECK(width("\\sin x") > width("\\mathrm{sin}x"));
+  Good("i\\!\\!\\!\\!\\!x", Format::kPng, o);
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -115,4 +170,5 @@ int main(int argc, char** argv) {
   }
   Limits();
   Examples();
+  Vocabulary();
 }

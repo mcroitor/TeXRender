@@ -24,26 +24,60 @@ void Box::Place(Box child, int dx, int dy) {
 }
 namespace {
 int Smaller(int em) { return std::max(5, (em * 7 + 5) / 10); }
-bool Wide(int symbol) {
-  return std::u32string_view(U"+−=±⋅×≤≥≠≈").find(symbol) !=
-         std::u32string_view::npos;
+int Mu(int units, int em) { return (units * em + (units < 0 ? -9 : 9)) / 18; }
+int Gap(MathClass left, MathClass right, int em) {
+  using enum MathClass;
+  if (left == Relation || right == Relation) return Mu(5, em);
+  if (left == Binary || right == Binary) return Mu(4, em);
+  if (left == Punctuation || (left == Operator && right != Open) ||
+      (right == Operator && left != Open))
+    return Mu(3, em);
+  return std::max(1, em / 11);
+}
+Box Row(const Node& node, int em, Measure measure) {
+  using enum MathClass;
+  Box result;
+  int cursor = 0, left = 0, space = 0;
+  MathClass previous = Open;
+  for (const auto& child : node.children) {
+    space += child.space_mu;
+    if (child.kind == Kind::kSpace) continue;
+    auto current = child.math_class;
+    if (current == Binary &&
+        (previous == Open || previous == Relation || previous == Binary ||
+         previous == Punctuation || previous == Operator))
+      current = Ordinary;
+    if (!result.shapes.empty())
+      cursor += node.kind == Kind::kText ? std::max(1, em / 14)
+                                         : Gap(previous, current, em);
+    cursor += Mu(space, em);
+    space = 0;
+    left = std::min(left, cursor);
+    auto part = Layout(child, em, measure);
+    int advance = part.width;
+    result.Place(std::move(part), cursor, 0);
+    cursor += advance;
+    previous = current;
+  }
+  // Signed advances may run backwards. Keep the full ink extent in the box.
+  result.width = std::max(result.width, cursor + Mu(space, em));
+  if (left < 0) {
+    Box shifted;
+    shifted.Place(std::move(result), -left, 0);
+    return shifted;
+  }
+  return result;
 }
 Box Base(const Node& node, int em, Measure measure) {
-  if (node.kind == Kind::kGlyph) {
-    bool large = std::u32string_view(U"∑∫∏⋂⋃").find(node.symbol) !=
-                 std::u32string_view::npos;
-    return measure(node.symbol, large ? em * 5 / 4 : em, 0);
-  }
+  if (node.kind == Kind::kGlyph)
+    return measure(node.symbol, node.large ? em * 5 / 4 : em, 0);
+  if (node.kind == Kind::kRow || node.kind == Kind::kText)
+    return Row(node, em, measure);
   Box result;
-  if (node.kind == Kind::kRow) {
-    bool previous_wide = false;
-    for (const auto& child : node.children) {
-      bool wide = Wide(child.symbol);
-      int gap = std::max(1, em / ((previous_wide || wide) ? 5 : 11));
-      int x = result.shapes.empty() ? 0 : result.width + gap;
-      result.Place(Layout(child, em, measure), x, 0);
-      previous_wide = wide;
-    }
+  if (node.kind == Kind::kPrimes) {
+    // The font's prime already sits above the x-height.
+    for (int i = 0; i < node.primes; ++i)
+      result.Place(measure(U'′', em, 0), result.width + (i ? 1 : 0), 0);
     return result;
   }
   const int rule = std::max(1, (em + 12) / 24);
@@ -83,8 +117,11 @@ Box Layout(const Node& node, int em, Measure measure) {
   const int script_em = Smaller(em);
   int upper_bottom = 0;
   if (!node.upper.empty()) {
-    auto script = Layout(node.upper.front(), script_em, measure);
-    int y = -rise - std::max(0, script.bottom - script_em / 5);
+    const auto& upper = node.upper.front();
+    bool primes = upper.kind == Kind::kPrimes;
+    auto script = Layout(upper, primes ? em : script_em, measure);
+    int y = primes ? std::min(0, box.top - script.top)
+                   : -rise - std::max(0, script.bottom - script_em / 5);
     upper_bottom = y + script.bottom;
     box.Place(std::move(script), x, y);
   }

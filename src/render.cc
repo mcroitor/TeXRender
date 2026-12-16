@@ -29,10 +29,6 @@ const stbtt_fontinfo* Font() {
 }
 
 Box MeasureGlyph(int symbol, int em, int stretch) {
-  // Mathematical italic Latin; the italic h is in Letterlike Symbols.
-  if (symbol >= 'A' && symbol <= 'Z') symbol = 0x1d434 + symbol - 'A';
-  if (symbol >= 'a' && symbol <= 'z')
-    symbol = symbol == 'h' ? 0x210e : 0x1d44e + symbol - 'a';
   Shape s{};
   s.glyph = stbtt_FindGlyphIndex(Font(), symbol);
   s.sx = stbtt_ScaleForMappingEmToPixels(Font(), em);
@@ -139,12 +135,19 @@ Result Raster(const Box& box, Image image, const Options& options, bool jpeg) {
   const int width = image.width, height = image.height;
   const int channels = jpeg ? 3 : 4;
   std::vector<unsigned char> mask(width * height);
+  std::vector<unsigned char> glyph;
   for (auto s : box.shapes) {
     int w = s.right - s.left, h = s.bottom - s.top;
     int start = (s.top + image.baseline) * width + s.left + options.padding;
     if (s.glyph) {
-      stbtt_MakeGlyphBitmap(Font(), mask.data() + start, w, h, width, s.sx,
-                            s.sy, s.glyph);
+      // Negative spacing can overlap ink. Composite instead of erasing it.
+      glyph.resize(w * h);
+      stbtt_MakeGlyphBitmap(Font(), glyph.data(), w, h, w, s.sx, s.sy, s.glyph);
+      for (int i = 0; i < h; ++i)
+        for (int j = 0; j < w; ++j) {
+          auto& pixel = mask[start + i * width + j];
+          pixel += (255 - pixel) * glyph[i * w + j] / 255;
+        }
     } else {
       for (int i = 0; i < h; ++i)
         std::fill_n(mask.data() + start + i * width, w, 255);
