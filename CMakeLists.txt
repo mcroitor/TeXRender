@@ -19,7 +19,8 @@ string(REGEX REPLACE "(..)" "0x\\1," data "${data}")
 configure_file(cmake/font.cc.in font.cc @ONLY)
 unset(data)
 
-add_library(TeXRender STATIC src/parser.cc src/layout.cc src/render.cc
+option(BUILD_SHARED_LIBS "Build TeXRender as a shared library" OFF)
+add_library(TeXRender src/parser.cc src/layout.cc src/render.cc
   "${CMAKE_CURRENT_BINARY_DIR}/font.cc")
 add_library(TeXRender::TeXRender ALIAS TeXRender)
 target_compile_features(TeXRender PUBLIC cxx_std_20)
@@ -30,11 +31,25 @@ target_include_directories(TeXRender SYSTEM PRIVATE third_party)
 target_compile_options(TeXRender PRIVATE -Wall -Wextra)
 set_target_properties(TeXRender PROPERTIES DEBUG_POSTFIX d POSITION_INDEPENDENT_CODE ON)
 add_subdirectory(cli)
+if(BUILD_SHARED_LIBS)
+  target_compile_definitions(TeXRender PUBLIC TEXRENDER_SHARED)
+  set_target_properties(TeXRender PROPERTIES CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN YES)
+  if(WIN32)
+    # Keep the DLL next to both executables in the build tree.
+    set_target_properties(TeXRender PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cli")
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set_target_properties(texrender_cli PROPERTIES INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+  endif()
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
   find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
   add_executable(render_tests tests/render_test.cc)
+  if(WIN32 AND BUILD_SHARED_LIBS)
+    set_target_properties(render_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cli")
+  endif()
   target_include_directories(render_tests PRIVATE src)
   target_link_libraries(render_tests PRIVATE TeXRender::TeXRender)
   target_compile_options(render_tests PRIVATE -Wall -Wextra)
@@ -48,12 +63,16 @@ configure_package_config_file(cmake/TeXRenderConfig.cmake.in
   "${CMAKE_CURRENT_BINARY_DIR}/TeXRenderConfig.cmake" INSTALL_DESTINATION "${config_dir}")
 write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/TeXRenderConfigVersion.cmake"
   COMPATIBILITY ExactVersion)
-install(TARGETS TeXRender EXPORT TeXRenderTargets ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+install(TARGETS TeXRender EXPORT TeXRenderTargets
+  ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+  LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+  RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(TARGETS texrender_cli RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES include/texrender/render.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/texrender")
 install(EXPORT TeXRenderTargets NAMESPACE TeXRender:: DESTINATION "${config_dir}")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/TeXRenderConfig.cmake"
   "${CMAKE_CURRENT_BINARY_DIR}/TeXRenderConfigVersion.cmake" DESTINATION "${config_dir}")
+install(DIRECTORY docs DESTINATION "${CMAKE_INSTALL_DATADIR}/TeXRender")
 install(FILES LICENSE README.md third_party/stb-LICENSE "${bundle}"
   "${font_dir}/licenses/GUST-FONT-LICENSE.txt" "${font_dir}/licenses/LPPL-1.3c.txt"
   DESTINATION "${CMAKE_INSTALL_DATADIR}/TeXRender")

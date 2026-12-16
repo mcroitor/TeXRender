@@ -19,7 +19,7 @@ namespace {
 using namespace texrender;
 struct Arguments {
   Options options;
-  std::optional<Format> format;
+  Format format = Format::kSvg;
   std::optional<std::string_view> formula;
   std::optional<std::string_view> output;
 };
@@ -38,13 +38,16 @@ std::optional<Color> Rgb(std::string_view value) {
   return Color{static_cast<std::uint8_t>(n >> 16),
                static_cast<std::uint8_t>(n >> 8), static_cast<std::uint8_t>(n)};
 }
-bool ParseOptions(const std::vector<std::string>& args, Arguments& a) {
+enum class Action { kRender, kHelp, kInvalid };
+
+Action ParseOptions(const std::vector<std::string>& args, Arguments& a) {
+  if (args.size() <= 1) return Action::kHelp;
   std::set<std::string_view> seen;
   bool positional = false;
   for (std::size_t i = 1; i < args.size(); ++i) {
     std::string_view key = args[i];
     if (positional || !key.starts_with("--")) {
-      if (a.formula) return false;
+      if (a.formula) return Action::kInvalid;
       a.formula = key;
       continue;
     }
@@ -52,7 +55,8 @@ bool ParseOptions(const std::vector<std::string>& args, Arguments& a) {
       positional = true;
       continue;
     }
-    if (!seen.insert(key).second || ++i == args.size()) return false;
+    if (key == "--help") return Action::kHelp;
+    if (!seen.insert(key).second || ++i == args.size()) return Action::kInvalid;
     std::string_view value = args[i];
     if (key == "--format") {
       if (value == "svg")
@@ -62,15 +66,15 @@ bool ParseOptions(const std::vector<std::string>& args, Arguments& a) {
       else if (value == "jpeg")
         a.format = Format::kJpeg;
       else
-        return false;
+        return Action::kInvalid;
     } else if (key == "--size") {
-      if (!Number(value, a.options.font_size)) return false;
+      if (!Number(value, a.options.font_size)) return Action::kInvalid;
     } else if (key == "--padding") {
-      if (!Number(value, a.options.padding)) return false;
+      if (!Number(value, a.options.padding)) return Action::kInvalid;
     } else if (key == "--color" || key == "--background") {
       if (key == "--background" && value == "transparent") continue;
       auto rgb = Rgb(value);
-      if (!rgb) return false;
+      if (!rgb) return Action::kInvalid;
       if (key == "--color")
         a.options.color = *rgb;
       else
@@ -78,9 +82,9 @@ bool ParseOptions(const std::vector<std::string>& args, Arguments& a) {
     } else if (key == "--output" && !value.empty()) {
       a.output = value;
     } else
-      return false;
+      return Action::kInvalid;
   }
-  return a.format && a.formula;
+  return a.formula ? Action::kRender : Action::kInvalid;
 }
 bool Write(const Arguments& args, const Image& image) {
 #ifndef _WIN32
@@ -116,13 +120,29 @@ int main(int argc, char** argv) {
   std::vector<std::string> args(argv, argv + argc);
 #endif
   Arguments a;
-  if (!ParseOptions(args, a)) {
-    std::fprintf(stderr,
-                 "Invalid arguments. Usage: texrender --format svg|png|jpeg "
-                 "[options] formula\n");
+  const auto action = ParseOptions(args, a);
+  if (action == Action::kHelp) {
+    std::puts(R"(Usage: texrender [options] [--] formula
+
+Render one TeX math expression without surrounding dollar signs.
+
+  --format svg|png|jpeg     Output format (default: svg)
+  --size N                  Font size in pixels, 8-256 (default: 32)
+  --padding N               Padding per side, 0-1024 pixels (default: 4)
+  --color #RRGGBB           Formula color (default: #000000)
+  --background COLOR        #RRGGBB or transparent (white for JPEG by default)
+  --output PATH             Write to a file instead of standard output
+  --help                    Show this help and exit
+  --                        Treat the next argument as the formula
+
+Example: texrender --output formula.svg "E=mc^2")");
+    return 0;
+  }
+  if (action == Action::kInvalid) {
+    std::fprintf(stderr, "Invalid arguments. Run texrender --help for usage.\n");
     return 2;
   }
-  auto result = texrender::Render(*a.formula, *a.format, a.options);
+  auto result = texrender::Render(*a.formula, a.format, a.options);
   if (auto* error = std::get_if<texrender::Error>(&result)) {
     std::fprintf(stderr, "%s", error->message.c_str());
     if (error->position) std::fprintf(stderr, " at byte %zu", *error->position);

@@ -64,10 +64,12 @@ jobs:
 
   verify:
     needs: version
-    name: ${{ matrix.platform }} x86-64
+    name: ${{ matrix.platform }} x86-64 (${{ matrix.linkage }})
     strategy:
       fail-fast: false
       matrix:
+        platform: [Linux, Windows-UCRT64]
+        linkage: [static, shared]
         include:
           - platform: Linux
             os: ubuntu-24.04
@@ -85,6 +87,7 @@ jobs:
     env:
       PYTHON: ${{ matrix.python }}
       RELEASE_VERSION: ${{ needs.version.outputs.tag }}
+      BUILD_SHARED: ${{ matrix.linkage == 'shared' && 'ON' || 'OFF' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -123,13 +126,14 @@ jobs:
           fi
           for mode in Debug Release; do
             cmake -S . -B "build/$mode" -G Ninja -DCMAKE_CXX_COMPILER=g++ \
-              -DCMAKE_BUILD_TYPE="$mode" -DBUILD_TESTING=ON "${version_args[@]}"
+              -DCMAKE_BUILD_TYPE="$mode" -DBUILD_SHARED_LIBS="$BUILD_SHARED" \
+              -DBUILD_TESTING=ON "${version_args[@]}"
             cmake --build "build/$mode" --parallel 4
             ctest --test-dir "build/$mode" --output-on-failure --no-tests=error
           done
 
       - name: Check for memory errors and undefined behavior
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.linkage == 'static'
         run: |
           cmake -S . -B build/sanitized -G Ninja -DCMAKE_CXX_COMPILER=g++ \
             ${RELEASE_VERSION:+"-DTEXRENDER_VERSION=$RELEASE_VERSION"} \
@@ -143,6 +147,7 @@ jobs:
         run: '"$PYTHON" .github/package.py build/Release build/dist'
 
       - name: Decode images and verify formula layout
+        if: matrix.linkage == 'static'
         run: '"$PYTHON" tests/gallery.py build/Release/cli/texrender build/gallery'
 
       - name: Upload the verified package
@@ -154,6 +159,7 @@ jobs:
           retention-days: 14
 
       - name: Upload the formula gallery
+        if: matrix.linkage == 'static'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: TeXRender-gallery-${{ matrix.platform }}
@@ -187,7 +193,7 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           set -euo pipefail
-          packages=(TeXRender-linux-x86_64.tar.gz TeXRender-windows-ucrt64-x86_64.zip)
+          packages=(TeXRender-linux{,-shared}-x86_64.tar.gz TeXRender-windows-ucrt64{,-shared}-x86_64.zip)
           sha256sum "${packages[@]}" > SHA256SUMS
 
           # Reserve the tag atomically. Never move a tag if a different run won.
