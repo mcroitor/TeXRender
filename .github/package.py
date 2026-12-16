@@ -32,21 +32,28 @@ def verify(prefix, work):
         raise RuntimeError("CMake did not select the extracted TeXRender package")
     run("cmake", "--build", build)
     exe = "texrender.exe" if os.name == "nt" else "texrender"
+    env = os.environ.copy()
+    if os.name == "nt":
+        env["PATH"] = str(prefix / "bin") + os.pathsep + env["PATH"]
     for fmt, signature in (("svg", b"<svg"), ("png", b"\x89PNG"), ("jpeg", b"\xff\xd8")):
         args = ["--format", fmt, r"\sqrt{\alpha}+\sum_i^n a_i"]
         installed = subprocess.check_output([prefix / "bin" / exe, *args], cwd=work)
-        consumer = subprocess.check_output([build / exe, *args], cwd=work)
+        consumer = subprocess.check_output([build / exe, *args], cwd=work, env=env)
         if not installed.startswith(signature) or consumer != installed:
             raise RuntimeError(f"Unexpected {fmt} output from the relocated package")
 
 
 def package(build, output):
     platform, kind = ("windows-ucrt64", "zip") if os.name == "nt" else ("linux", "gztar")
-    name = f"TeXRender-{platform}-x86_64"
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp).resolve()
         stage = work / "stage"
-        run("cmake", "--install", build, "--prefix", stage / name)
+        prefix = stage / "install"
+        run("cmake", "--install", build, "--prefix", prefix)
+        library = "libTeXRender.dll" if os.name == "nt" else "libTeXRender.so"
+        suffix = "-shared" if any(prefix.rglob(library)) else ""
+        name = f"TeXRender-{platform}{suffix}-x86_64"
+        prefix.rename(stage / name)
         archive = shutil.make_archive(str(work / name), kind, stage, name)
         shutil.rmtree(stage)
         target = work / "relocated"

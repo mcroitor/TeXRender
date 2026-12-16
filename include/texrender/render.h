@@ -12,6 +12,18 @@
 #include <variant>
 #include <vector>
 
+#if defined(TEXRENDER_SHARED) && defined(_WIN32)
+#ifdef TeXRender_EXPORTS
+#define TEXRENDER_API __declspec(dllexport)
+#else
+#define TEXRENDER_API __declspec(dllimport)
+#endif
+#elif defined(TEXRENDER_SHARED) && defined(__GNUC__)
+#define TEXRENDER_API __attribute__((visibility("default")))
+#else
+#define TEXRENDER_API
+#endif
+
 /// @brief Formula rendering, image data and diagnostics.
 namespace texrender {
 
@@ -91,7 +103,8 @@ using Result = std::variant<Image, Error>;
 /// @note Independent calls may run concurrently. A failed call does not affect
 /// subsequent calls.
 /// @throws std::bad_alloc If a C++ allocation fails.
-[[nodiscard]] Result Render(std::string_view formula, Format format,
-                            Options options = {});
+[[nodiscard]] TEXRENDER_API Result Render(std::string_view formula, Format format,
+                                          Options options = {});
 }  // namespace texrender
+#undef TEXRENDER_API
 #endif

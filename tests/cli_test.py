@@ -45,8 +45,25 @@ class Cli(unittest.TestCase):
             self.assertTrue(self.file.read_bytes().startswith(magic))
         self.assertEqual(self.invoke("--format", "png", "--", "-1").returncode, 0)
 
+    def test_default_svg(self):
+        p = self.invoke("x")
+        self.assertEqual((p.returncode, p.stderr), (0, b""))
+        self.assertTrue(p.stdout.startswith(b"<svg"))
+        self.assertEqual(p.stdout, self.invoke("--format", "svg", "x").stdout)
+        self.assertTrue(self.invoke("--", "--help").stdout.startswith(b"<svg"))
+
+    def test_help(self):
+        help_text = self.invoke("--help").stdout
+        for key in (b"Usage:", b"--format", b"--size", b"--padding", b"--color",
+                    b"--background", b"--output", b"--help"):
+            self.assertIn(key, help_text)
+        for args in ([], ["--help"], ["--output", self.file, "--help"]):
+            p = self.invoke(*args)
+            self.assertEqual((p.returncode, p.stderr, p.stdout), (0, b"", help_text))
+            self.assertFalse(self.file.exists())
+
     def test_errors(self):
-        for args in [[], ["x"], ["--format", "jpg", "x"], ["--format", "svg", "x", "y"],
+        for args in [[], ["--format", "jpg", "x"], ["--format", "svg", "x", "y"],
                      ["--format", "svg", "--size", "9x", "x"],
                      ["--format", "svg", "--size", "7", "x"],
                      ["--format", "svg", "--padding", "-1", "x"],
