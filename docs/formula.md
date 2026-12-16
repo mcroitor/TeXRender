@@ -1,35 +1,88 @@
 # Supported formula syntax
 
 Pass **one UTF-8 math body** such as `E=mc^2`, without `$` delimiters.
-The API and CLI accept the same subset of TeX. The tables below list the
-complete input alphabet and all 21 supported commands in version 1.
+The API and CLI accept the same subset of TeX. Version 1.0.4 supports
+155 named commands (including aliases) and 12 single-character commands.
 
-| Element | Accepted input | Example |
-|---|---|---|
-| Variables | ASCII letters `A`–`Z`, `a`–`z`, rendered in math italic | `mc` |
-| Numbers and punctuation | Digits `0`–`9`, period `.`, comma `,` | `3.14`, `x_{1,2}` |
-| Operators and equality | `+`, `-`, `=` | `a-b+c=0` |
-| Visible parentheses | `(`, `)` | `(a+b)` |
-| Grouping | Nonempty `{...}`; braces are not printed | `{a+b}^2` |
-| Superscripts and subscripts | `^`, `_` | `x^2`, `a_i`, `a_i^2`, `x^{n+1}` |
-| Fractions | `\frac{numerator}{denominator}` | `\frac{1}{1+\frac{1}{x}}` |
-| Square roots | `\sqrt{expression}` | `\sqrt{\frac{a}{b}}` |
+## Supported elements
 
-| Symbol group | Commands | Rendered symbols, in order |
-|---|---|---|
-| Greek letters | `\alpha` `\beta` `\gamma` `\pi` `\theta` `\Delta` | α β γ π θ Δ |
-| Arithmetic | `\pm` `\cdot` `\times` | ± ⋅ × |
-| Relations | `\leq` `\geq` `\neq` `\approx` | ≤ ≥ ≠ ≈ |
-| Ellipsis | `\dots` | … |
-| Large operators | `\sum` `\int` `\prod` `\bigcap` `\bigcup` | ∑ ∫ ∏ ⋂ ⋃ |
+| Element                     | Accepted input                                          | Example                          |
+| --------------------------- | ------------------------------------------------------- | -------------------------------- |
+| Variables                   | ASCII letters `A`–`Z`, `a`–`z`, rendered in math italic | `mc`                             |
+| Numbers and punctuation     | Digits `0`–`9`, period `.`, comma `,`                   | `3.14`, `x_{1,2}`                |
+| Operators and relations     | `+`, `-`, `*`, `/`, `!`, `=`, `<`, `>`, `:`             | `a/b`, `n!`, `x<0`, `f:A\to B`   |
+| Delimiters and separators  | `(`, `)`, `[`, `]`, `\|` (literal bar), `;`             | `[a,b]`, `(a;b)`                 |
+| Primes                      | One or more apostrophes after a base                    | `f'(x)`, `f''(x)`, `f_i'`        |
+| Grouping                    | Nonempty `{...}`; braces are not printed                | `{a+b}^2`                        |
+| Superscripts and subscripts | `^`, `_`                                                | `x^2`, `a_i`, `a_i^2`, `x^{n+1}` |
+| Fractions                   | `\frac{numerator}{denominator}`                         | `\frac{1}{1+\frac{1}{x}}`        |
+| Square roots                | `\sqrt{expression}`                                     | `\sqrt{\frac{a}{b}}`             |
+
+## Supported symbols
+
+| Symbol group    | Commands                                          | Rendered symbols, in order |
+| --------------- | ------------------------------------------------- | -------------------------- |
+| Lowercase Greek | `\alpha` `\beta` `\gamma` `\delta` `\epsilon` `\zeta` `\eta` `\theta` | α β γ δ ϵ ζ η θ |
+|                 | `\iota` `\kappa` `\lambda` `\mu` `\nu` `\xi` `\pi` `\rho` | ι κ λ μ ν ξ π ρ |
+|                 | `\sigma` `\tau` `\upsilon` `\phi` `\chi` `\psi` `\omega` | σ τ υ ϕ χ ψ ω |
+| Uppercase Greek | `\Gamma` `\Delta` `\Theta` `\Lambda` `\Xi` `\Pi` `\Sigma` `\Upsilon` `\Phi` `\Psi` `\Omega` | Γ Δ Θ Λ Ξ Π Σ Υ Φ Ψ Ω |
+| Variants        | `\varepsilon` `\vartheta` `\varpi` `\varrho` `\varsigma` `\varphi` | ε ϑ ϖ ϱ ς φ |
+| Arithmetic      | `\pm` `\mp` `\cdot` `\times` `\div` `\ast` `\star` `\circ` | ± ∓ ⋅ × ÷ ∗ ⋆ ∘ |
+|                 | `\oplus` `\ominus` `\otimes` `\odot` | ⊕ ⊖ ⊗ ⊙ |
+| Relations       | `\leq` `\geq` `\neq` `\approx` `\le` `\ge` `\ne` | ≤ ≥ ≠ ≈ ≤ ≥ ≠ |
+|                 | `\equiv` `\sim` `\simeq` `\cong` `\ll` `\gg` `\propto` | ≡ ∼ ≃ ≅ ≪ ≫ ∝ |
+|                 | `\parallel` `\perp` `\mid` | ∥ ⊥ ∣ |
+| Calculus and geometry | `\infty` `\partial` `\nabla` `\angle` `\triangle` | ∞ ∂ ∇ ∠ △ |
+| Sets            | `\in` `\notin` `\ni` `\subset` `\supset` `\subseteq` `\supseteq` | ∈ ∉ ∋ ⊂ ⊃ ⊆ ⊇ |
+|                 | `\cup` `\cap` `\setminus` `\emptyset` `\varnothing` | ∪ ∩ ∖ ∅ ∅ |
+| Logic           | `\forall` `\exists` `\nexists` `\neg` `\land` `\lor` | ∀ ∃ ∄ ¬ ∧ ∨ |
+|                 | `\top` `\bot` `\vdash` `\models` | ⊤ ⊥ ⊢ ⊨ |
+| Arrows          | `\to` `\rightarrow` `\leftarrow` `\leftrightarrow` `\mapsto` `\uparrow` `\downarrow` | → → ← ↔ ↦ ↑ ↓ |
+|                 | `\Rightarrow` `\Leftarrow` `\Leftrightarrow` `\implies` `\iff` | ⇒ ⇐ ⇔ ⟹ ⟺ |
+| Ellipsis        | `\dots`                                           | …                          |
+| Large operators | `\sum` `\int` `\prod` `\bigcap` `\bigcup`         | ∑ ∫ ∏ ⋂ ⋃                  |
 
 Use the commands in the middle column, **not the Unicode symbols** shown on
 the right. For example, write `\alpha\leq\pi`, not `α≤π`.
 
+Use `\{`, `\}`, `\%`, `\#`, `\&`, `\_` for literal special characters.
+Write `|x|` or `\lvert x\rvert` for single bars and `\|x\|` for double bars.
+
+## Functions and alphabets
+
+`sin(x)` renders three italic variables. `\sin(x)` renders an upright
+function name. The entire name is one base for scripts, with spacing
+before an unparenthesized argument: `\sin^2 x`, `\log_2 n`,
+`\lim_{x\to 0}\frac{\sin x}{x}`.
+
+```tex
+\sin \cos \tan \cot \sec \csc \tg \ctg
+\arcsin \arccos \arctan \sinh \cosh \tanh \coth
+\log \ln \lg \exp
+\lim \limsup \liminf \max \min \sup \inf \det \gcd \arg \deg
+```
+
+Use `\operatorname{rank}(A)` for a custom upright function.
+`\mathrm{kg}`, `\mathbf{v}` and `\mathbb{R}` select upright, bold and
+double-struck letters. These four commands take a nonempty braced sequence
+of ASCII letters and digits. `\mathcal{O}` accepts only `A`–`Z`.
+
+## Explicit spacing
+
+Spacing adds to the automatic gap, in units of the current font size.
+`\,`, `\:`, `\;` and `\!` add 3/18, 4/18, 5/18 and −3/18 em respectively.
+Backslash followed by an ASCII space adds 1/3 em. `\quad` adds 1 em and
+`\qquad` adds 2 em. A group must contain more than spacing alone.
+
+```tex
+\int_0^\pi \sin x\,dx=2
+\forall x\in\mathbb{R},\quad x^2\geq 0
+```
+
 ## How expressions are parsed
 
 - **Command names are case-sensitive.** A backslash consumes all consecutive
-  ASCII letters. Write `\alpha x` for α followed by x; `\alphax` is an unknown
+  ASCII letters or one nonletter. Write `\alpha x` for α followed by x; `\alphax` is an unknown
   command. Spaces, tabs, CR, and LF between tokens produce no visible space
   or line break.
 - **Braces group expressions.** Parentheses are printed symbols, not grouping
@@ -38,6 +91,8 @@ the right. For example, write `\alpha\leq\pi`, not `α≤π`.
 - **A script applies to the preceding base.** Each base accepts at most one
   subscript and one superscript, in either order. `a_i^2` and `a^2_i` are
   equivalent. `x^2^3` is invalid; use `x^{2^3}` for a nested exponent.
+  Consecutive primes occupy the superscript slot: use `{f''}^2` to raise
+  the second derivative to a power.
 - **An unbraced script consumes one symbol or one command with its arguments.**
   In `x^12`, only `1` is raised. Use `x^{12}` to raise both digits.
   `x^\frac{3}{2}` and `x^{\frac{3}{2}}` are equivalent.
@@ -48,8 +103,7 @@ the right. For example, write `\alpha\leq\pi`, not `α≤π`.
 
 TeXRender does not evaluate expressions or parse Markdown. Full TeX documents,
 macros, environments, matrices, multiline layout, indexed roots (`\sqrt[3]{x}`),
-and unlisted commands such as `\sin`, `\left`, and `\right` are unsupported.
-Literal `*`, `/`, `<`, and `>` are also outside the input alphabet.
+and unlisted commands such as `\left` and `\right` are unsupported.
 
 ## Limits
 

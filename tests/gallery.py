@@ -17,6 +17,15 @@ formulas = [
     "E=mc^2", "a_i^2+b_i^2=c_i^2", r"(x^2)^\frac{3}{2}=x^3",
     r"x_{1,2}=\frac{-b\pm\sqrt{b^2-4ac}}{2a}",
     r"\frac{1}{1+\frac{1}{x}}", r"\sqrt{\frac{\alpha^2+\beta^2}{\pi}}",
+    r"\sin^2 x+\cos^2 x=1", r"\lim_{x\to 0}\frac{\sin x}{x}=1",
+    r"e^{i\pi}+1=0", r"\sum_{n=1}^{\infty}\frac{1}{n^2}=\frac{\pi^2}{6}",
+    r"\int_0^{\pi}\sin x\,dx=2", r"\frac{\partial f}{\partial x}=2x",
+    r"\forall x\in\mathbb{R},\quad x^2\geq 0",
+    r"A\cap(B\cup C)=(A\cap B)\cup(A\cap C)",
+    r"\neg(A\land B)\equiv\neg A\lor\neg B", r"f:A\to B,\quad x\mapsto x^2",
+    r"T(n)=\mathcal{O}(n\log n)", r"P(A\cup B)=P(A)+P(B)-P(A\cap B)",
+    r"\lambda=\frac{c}{\nu}", r"n!=\prod_{i=1}^{n}i",
+    r"f''(x)+\operatorname{rank}(A)+\log_2 n", r"x\!y+\mathbf{v}\,\mathrm{kg}",
 ]
 
 
@@ -86,6 +95,14 @@ for mark, direction in (("^", -1), ("_", 1)):
     ink = bounds(expr, *args)
     for first, second in zip(ink, ink[1:]):
         assert second[0] >= first[2] and direction*(second[1]-first[1]) > 0
+for expr in (r"\sin^2_i", r"\log^2_i", r"\lim^2_i", r"\operatorname{rank}^2_i"):
+    *letters, upper, lower = bounds(expr)
+    assert max(p[2] for p in letters) <= min(upper[0], lower[0])
+    assert upper[1] < min(p[1] for p in letters) and upper[3] < lower[1]
+    assert lower[3] > max(p[3] for p in letters)
+base, first, second = bounds("f''")
+assert base[2] <= first[0] and first[2] <= second[0]
+assert first[3] == second[3] < base[3]
 num, den, line = bounds(r"\frac{a}{b}")
 for part in (num, den):
     assert abs(part[0]+part[2]-line[0]-line[2]) <= 2
@@ -107,7 +124,8 @@ for fmt in ("png", "jpeg", "svg"):
     padded = decode(render("E", fmt, "--padding", "12"), fmt)
     assert padded.size == (default.width+16, default.height+16)
 
-sheet = Image.new("RGB", (840, 600), "white")
+stride = max(decode(render(expr, "png"), "png").width for expr in formulas) + 20
+sheet = Image.new("RGB", (3*stride, 100*len(formulas)), "white")
 for i, expr in enumerate(formulas):
     for j, fmt in enumerate(("svg", "png", "jpeg")):
         data = render(expr, fmt)
@@ -124,6 +142,6 @@ for i, expr in enumerate(formulas):
         assert flat.size == reference.size
         error = max(ImageStat.Stat(ImageChops.difference(reference, flat)).mean)
         assert error < 6, (expr, fmt, error)
-        sheet.paste(flat, (j*280+10, i*100+(100-flat.height)//2))
+        sheet.paste(flat, (j*stride+10, i*100+(100-flat.height)//2))
     print(i+1, expr, flat.size)
 sheet.save(root.parent / "gallery-preview.png")

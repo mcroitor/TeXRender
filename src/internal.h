@@ -13,10 +13,23 @@ constexpr bool ValidCanvas(int width, int height) {
          width * height <= 16777216;
 }
 
-enum class Kind { kGlyph, kRow, kFraction, kRoot };
+enum class Kind { kGlyph, kRow, kFraction, kRoot, kText, kSpace, kPrimes };
+enum class MathClass {
+  Ordinary,
+  Binary,
+  Relation,
+  Operator,
+  Open,
+  Close,
+  Punctuation
+};
 struct Node {
   Kind kind = Kind::kGlyph;
+  MathClass math_class = MathClass::Ordinary;
+  bool large = false;
   int symbol = 0;
+  int space_mu = 0;
+  int primes = 0;
   std::vector<Node> children;
   // One optional node per slot, stored by value.
   std::vector<Node> upper, lower;
