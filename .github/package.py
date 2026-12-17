@@ -12,7 +12,7 @@ def run(*args):
     subprocess.run(args, check=True)
 
 
-def verify(prefix, work):
+def verify(prefix, work, version):
     # Use only the demo sources and the extracted package for the consumer.
     source = work / "demo"
     source.mkdir()
@@ -26,7 +26,8 @@ def verify(prefix, work):
     build = work / "consumer"
     run("cmake", "-S", source, "-B", build, "-G", "Ninja",
         "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_CXX_COMPILER=g++",
-        f"-DCMAKE_PREFIX_PATH={prefix}", "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF")
+        f"-DCMAKE_PREFIX_PATH={prefix}", "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
+        f"-DTEXRENDER_VERSION={version}")
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
     if f"TeXRender_DIR:PATH={prefix.as_posix()}/" not in cache:
         raise RuntimeError("CMake did not select the extracted TeXRender package")
@@ -36,7 +37,8 @@ def verify(prefix, work):
     if os.name == "nt":
         env["PATH"] = str(prefix / "bin") + os.pathsep + env["PATH"]
     for fmt, signature in (("svg", b"<svg"), ("png", b"\x89PNG"), ("jpeg", b"\xff\xd8")):
-        args = ["--format", fmt, r"\sqrt{\alpha}+\sum_i^n a_i"]
+        args = ["--format", fmt, "--formula-style", "block",
+                "--font-style", "bold-italic", r"\sum_i^n\sqrt[i+1]{a_i}\tag{A.1}"]
         installed = subprocess.check_output([prefix / "bin" / exe, *args], cwd=work)
         consumer = subprocess.check_output([build / exe, *args], cwd=work, env=env)
         if not installed.startswith(signature) or consumer != installed:
@@ -58,7 +60,10 @@ def package(build, output):
         shutil.rmtree(stage)
         target = work / "relocated"
         shutil.unpack_archive(archive, target)
-        verify(target / name, work)
+        cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
+        version = next(line.split("=", 1)[1] for line in cache.splitlines()
+                       if line.startswith("CMAKE_PROJECT_VERSION:"))
+        verify(target / name, work, version)
         output.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(archive, output / Path(archive).name)
 

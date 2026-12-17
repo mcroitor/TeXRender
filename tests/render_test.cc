@@ -1,8 +1,11 @@
 #include <texrender/render.h>
 
+#include <barrier>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <set>
+#include <thread>
 
 #include "commands.h"
 
@@ -124,9 +127,42 @@ void Examples() {
   }
 }
 void Vocabulary() {
-  for (auto symbol : catalog::symbols) Good("\\" + std::string(symbol.name));
-  for (auto function : catalog::functions)
+  std::set<std::string_view> names = {"sqrt",         "frac",   "tag",
+                                      "operatorname", "mathbb", "mathcal",
+                                      "mathrm",       "mathbf"};
+  for (auto symbol : catalog::symbols) {
+    CHECK(names.insert(symbol.name).second);
+    Good("\\" + std::string(symbol.name));
+  }
+  for (auto function : catalog::functions) {
+    CHECK(names.insert(function).second);
     Good("\\" + std::string(function) + "_i^2 x");
+  }
+  for (auto space : catalog::spaces) {
+    CHECK(names.insert(space.first).second);
+    Good("x\\" + std::string(space.first) + " y");
+  }
+  int named = 0;
+  for (auto name : names) {
+    if (name.size() == 1) continue;
+    ++named;
+    Bad("\\" + std::string(name) + "xyz", ErrorCode::kUnknownCommand, 0);
+  }
+  CHECK(named == 240 && names.size() == 252);
+  for (auto [a, b] : {std::pair{"\\dots", "\\ldots"},
+                      {"\\dotsc", "\\dotso"},
+                      {"\\dotsm", "\\cdots"},
+                      {"\\dotsb", "\\cdots"},
+                      {"\\vert", "|"},
+                      {"\\Vert", "\\|"},
+                      {"\\lnot", "\\neg"},
+                      {"\\wedge", "\\land"},
+                      {"\\vee", "\\lor"},
+                      {"\\gets", "\\leftarrow"}})
+    CHECK(Good(std::string("x") + a + " y").bytes ==
+          Good(std::string("x") + b + " y").bytes);
+  CHECK(Good("...").bytes != Good("\\dots").bytes);
+  CHECK(Good("\\int\\dotsi\\int").width < Good("\\int\\cdots\\int").width);
   std::string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   Good("\\mathcal{" + alphabet + "}");
   alphabet += "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -152,14 +188,112 @@ void Vocabulary() {
   CHECK(width("\\sin x") > width("\\mathrm{sin}x"));
   Good("i\\!\\!\\!\\!\\!x", Format::kPng, o);
 }
+
+void Arguments() {
+  CHECK(Good("x^\\sqrt[3]{y}").bytes == Good("x^{\\sqrt[3]{y}}").bytes);
+  CHECK(Good("\\sqrt[2]{x}").bytes != Good("\\sqrt{x}").bytes);
+  CHECK(Good("\\sqrt[n+123]{x}").width > Good("\\sqrt{x}").width);
+  Good(R"(\sqrt [\sqrt[3]{n}+[i+1]]{x}_i)");
+  Good(R"(\sqrt[\alpha]{1+\sqrt[3]{x}})");
+  CHECK(Good("x\\tag{ Eq.   7 }").bytes == Good("\\tag{Eq. 7}x").bytes);
+  Good("x\\tag{A-3,+/:'*}");
+  for (auto [text, pos] : {std::pair{"\\sqrt[]{x}", 6},
+                           {"\\sqrt[ ]{x}", 7},
+                           {"\\sqrt[3{x}", 10},
+                           {"\\sqrt[3]", 8},
+                           {"\\sqrt[3]{}", 9},
+                           {"\\tag{1}", 7},
+                           {"x\\tag{}", 6},
+                           {"x\\tag{ }", 7},
+                           {"x\\tag{1}\\tag{2}", 8},
+                           {"\\tag{1}x\\tag{2}", 8},
+                           {"x+\\tag{1}y", 9},
+                           {"x^{\\tag{1}}", 3},
+                           {"\\sqrt{x\\tag{1}}", 7},
+                           {"x\\tag{1}^2", 8},
+                           {"x\\tag{a\tb}", 7},
+                           {"x\\tag{{a}}", 6},
+                           {"x\\tag{\\pi}", 6},
+                           {"x\\tag{α}", 6},
+                           {"x+α", 2}})
+    Bad(text, ErrorCode::kSyntax, pos);
+  Bad("\\tagx", ErrorCode::kUnknownCommand, 0);
+  Bad("x\\tag{" + std::string(1000, 'W') + "}", ErrorCode::kLimit, {});
+  Bad("\\sqrt[" + std::string(1000, 'W') + "]{x}", ErrorCode::kLimit, {});
+  Bad(std::string(32, '{') + "\\sqrt[n]{x}" + std::string(32, '}'),
+      ErrorCode::kLimit, 37);
+  Options o{32, 4, {0, 0, 0}, {}};
+  o.font_style = static_cast<FontStyle>(-1);
+  Bad("x", ErrorCode::kInvalidOption, {}, o);
+  o = {};
+  o.formula_style = static_cast<FormulaStyle>(2);
+  Bad("x", ErrorCode::kInvalidOption, {}, o);
+}
+
+void Styles() {
+  const char* formulas[] = {
+      R"(a_1,a_2,\ldots,a_n)",
+      R"(1+2+\cdots+n=\frac{n(n+1)}{2})",
+      R"(\vdots\quad\ddots\quad\iddots)",
+      R"(\lfloor n/2\rfloor+\lceil n/2\rceil=n)",
+      R"(\lVert x\rVert^2=\langle x,x\rangle)",
+      R"(A\coloneqq B\sqcup C)",
+      R"(\bigoplus_{i=1}^{n}V_i)",
+      R"(\iint_D f(x,y)\,dx\,dy)",
+      R"(\sqrt{\frac{\alpha^2+\beta^2}{\pi}})",
+      R"(\sqrt[3]{x^2+1}\tag{1})",
+      R"(\sqrt[n+1]{1+\sqrt[3]{x}}\tag{2.1})",
+      R"(\sqrt[\frac{n+1}{2}]{a_{i+1}^2+b_i^2})",
+      R"(\tag{A.3}\lim_{x\to0}\frac{\sin x}{x}=1)",
+      R"(x+\alpha_2+\Delta+\mathrm{kg}+\mathbf{v}+\mathbb{R}+\mathcal{O})",
+      R"(\sum_{i=1}^{n}\sqrt[i+1]{x_i}=a_1+\cdots+a_n\tag{A.4})"};
+  std::set<std::string> variants;
+  std::barrier start(8);
+  std::vector<std::jthread> workers;
+  for (auto font : {FontStyle::kNormal, FontStyle::kBold, FontStyle::kItalic,
+                    FontStyle::kBoldItalic}) {
+    Options o;
+    o.font_style = font;
+    auto sample = Good("x+\\alpha_2+\\Delta", Format::kSvg, o);
+    variants.emplace(sample.bytes.begin(), sample.bytes.end());
+    Good(R"(h\phi\varphi\epsilon\varepsilon\varsigma\Delta)", Format::kSvg, o);
+    for (auto fixed : {R"(\nabla\sin\operatorname{rank}\tag{A.1})",
+                       R"(\mathrm{h2}\mathbf{x}\mathbb{R}\mathcal{O})"})
+      CHECK(Good(fixed, Format::kSvg, o).bytes == Good(fixed).bytes);
+    for (auto mode : {FormulaStyle::kLine, FormulaStyle::kBlock}) {
+      o.formula_style = mode;
+      for (auto text : formulas) {
+        auto svg = Good(text, Format::kSvg, o);
+        for (auto fmt : {Format::kPng, Format::kJpeg}) {
+          auto img = Good(text, fmt, o);
+          CHECK(svg.width == img.width && svg.height == img.height &&
+                svg.baseline == img.baseline);
+        }
+      }
+      auto text = std::string(formulas[std::size(formulas) - 1]);
+      auto ref = Good(text, Format::kPng, o);
+      workers.emplace_back([o, text, ref, &start] {
+        start.arrive_and_wait();
+        for (int i = 0; i < 20; ++i)
+          CHECK(Good(text, Format::kPng, o).bytes == ref.bytes);
+      });
+    }
+  }
+  CHECK(variants.size() == 4);
+}
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc == 2) {
+  if (argc == 2 || argc == 3) {
+    Options o;
+    if (argc == 3) {
+      o.font_style = FontStyle::kBoldItalic;
+      o.formula_style = FormulaStyle::kBlock;
+    }
     for (auto [format, name] : {std::pair{Format::kSvg, "svg"},
                                 {Format::kPng, "png"},
                                 {Format::kJpeg, "jpeg"}}) {
-      auto image = Good(argv[1], format);
+      auto image = Good(argv[1], format, o);
       std::ofstream file(name, std::ios::binary);
       file.write(reinterpret_cast<const char*>(image.bytes.data()),
                  image.bytes.size());
@@ -171,4 +305,6 @@ int main(int argc, char** argv) {
   Limits();
   Examples();
   Vocabulary();
+  Arguments();
+  Styles();
 }

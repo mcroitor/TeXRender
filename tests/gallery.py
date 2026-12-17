@@ -6,7 +6,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 if not __debug__:
     raise SystemExit("Python assertions must be enabled")
@@ -145,3 +145,75 @@ for i, expr in enumerate(formulas):
         sheet.paste(flat, (j*stride+10, i*100+(100-flat.height)//2))
     print(i+1, expr, flat.size)
 sheet.save(root.parent / "gallery-preview.png")
+
+block = ("--formula-style", "block")
+for op in (r"\sum", r"\prod", r"\bigoplus", r"\coprod", r"\lim", r"\max"):
+    *base, upper, lower = bounds(op + "^n_i", *block)
+    middle = min(p[0] for p in base) + max(p[2] for p in base)
+    for part in (upper, lower):
+        assert abs(part[0] + part[2] - middle) <= 2, (op, base, part)
+    assert upper[3] < min(p[1] for p in base)
+    assert lower[1] > max(p[3] for p in base)
+for op in (r"\int", r"\iint", r"\iiint", r"\oint", r"\sin", "x"):
+    *base, upper, lower = bounds(op + "^n_i", *block)
+    assert max(p[2] for p in base) < min(upper[0], lower[0])
+left, dots, right = bounds(r"\int\dotsi\int")
+assert left[2] < dots[0] and dots[2] < right[0]
+
+for args in ((), block):
+    body = r"\frac{1}{1+\frac{1}{x}}"
+    plain = ET.fromstring(render(body, "svg", *args))
+    tagged = ET.fromstring(render(body + r"\tag{1}", "svg", *args))
+    # Child coordinates are relative to the formula baseline.
+    assert [p.attrib for p in plain[0]] == [p.attrib for p in tagged[0][:-3]]
+    assert len(tagged[0]) == len(plain[0]) + 3
+    if not args:
+        assert all(" 0) scale" in p.get("transform") for p in tagged[0][-3:])
+    parts = bounds(body + r"\tag{1}", *args)
+    expression, tag = parts[:-3], parts[-3:]
+    assert abs(tag[0][0] - max(p[2] for p in expression) - 32) <= 1
+    if args:
+        def center(group):
+            return (min(p[1] for p in group) + max(p[3] for p in group)) / 2
+        assert abs(center(expression) - center(tag)) <= 1
+    frac = ET.fromstring(render(r"\frac{x}{\frac{a}{b}}", "svg", *args))
+    sizes = [round(float(re.search(r"scale\((\S+)", p.get("transform"))[1])*1000)
+             for p in frac[0] if p.get("transform")]
+    assert sizes == ([32, 22, 22] if args else [22, 15, 15])
+
+for size in ("8", "16", "64", "256"):
+    args = (*block, "--size", size, "--padding", "0")
+    *degree, sign, x, bar = bounds(r"\sqrt[n+123]{x}", *args)
+    assert max(p[2] for p in degree) <= (sign[0] + sign[2]) / 2
+    assert max(p[3] for p in degree) <= (sign[1] + sign[3]) / 2
+    assert bar[0] <= sign[2] and bar[2] >= x[2] and bar[3] < x[1]
+    for expr in (r"\sqrt[n+123]{x}", r"\sum_{i=1}^{n}",
+                 r"\frac{1}{1+\frac{1}{x}}\tag{A.1}"):
+        for bg in ((), ("--background", "#ffffff")):
+            reference = None
+            for fmt in ("svg", "png", "jpeg"):
+                im = decode(render(expr, fmt, *args, *bg), fmt)
+                flat = white(im)
+                if not bg and fmt != "jpeg":
+                    padded = decode(render(expr, fmt, *args[:-1], "4"), fmt)
+                    l, t, r, b = padded.getbbox()
+                    assert min(l, t, padded.width-r, padded.height-b) >= 4
+                assert flat.getextrema()[0][0] < 180
+                if reference is None:
+                    reference = flat
+                assert flat.size == reference.size
+                error = max(ImageStat.Stat(ImageChops.difference(reference, flat)).mean)
+                assert error < 15, (size, expr, fmt, error)
+
+styles = ("normal", "bold", "italic", "bold-italic")
+sample = r"\sum_{i=1}^n\sqrt[i+1]{x_i+\alpha_2+\Delta}\tag{A.4}"
+preview = Image.new("RGB", (1000, 540), "white")
+draw = ImageDraw.Draw(preview)
+for row, font in enumerate(styles):
+    for col, mode in enumerate(("line", "block")):
+        args = ("--font-style", font, "--formula-style", mode)
+        png = render(sample, "png", *args)
+        (root / f"{mode}-{font}.png").write_bytes(png)
+        draw.text((20+500*col, 10+130*row), f"{mode} / {font}", fill="#365573")
+        preview.paste(white(decode(png, "png")), (20+500*col, 32+130*row))
+preview.save(root / "styles.png")
