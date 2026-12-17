@@ -6,15 +6,17 @@
 #include "internal.h"
 
 namespace texrender::internal {
+enum class Variant { Standard, Integral, LargeLimits, TightDots };
 struct SymbolDefinition {
   std::string_view name;
   char32_t codepoint;
   MathClass math_class = MathClass::Ordinary;
-  bool large = false;
+  Variant variant = Variant::Standard;
 };
 
 namespace catalog {
 using enum MathClass;
+using enum Variant;
 inline constexpr SymbolDefinition literals[] = {
     {"+", U'+', Binary},
     {"-", U'−', Binary},
@@ -154,11 +156,98 @@ inline constexpr SymbolDefinition symbols[] = {
     {"downarrow", U'↓', Relation},
     {"implies", U'⟹', Relation},
     {"iff", U'⟺', Relation},
-    {"sum", U'∑', Operator, true},
-    {"int", U'∫', Operator, true},
-    {"prod", U'∏', Operator, true},
-    {"bigcap", U'⋂', Operator, true},
-    {"bigcup", U'⋃', Operator, true}};
+    {"ldots", U'…'},
+    {"cdots", U'⋯'},
+    {"vdots", U'⋮'},
+    {"ddots", U'⋱'},
+    {"iddots", U'⋰'},
+    {"dotsc", U'…'},
+    {"dotso", U'…'},
+    {"dotsb", U'⋯'},
+    {"dotsm", U'⋯'},
+    {"dotsi", U'⋯', Ordinary, TightDots},
+    {"langle", U'⟨', Open},
+    {"rangle", U'⟩', Close},
+    {"lfloor", U'⌊', Open},
+    {"rfloor", U'⌋', Close},
+    {"lceil", U'⌈', Open},
+    {"rceil", U'⌉', Close},
+    {"lVert", U'‖', Open},
+    {"rVert", U'‖', Close},
+    {"vert", U'|'},
+    {"Vert", U'‖'},
+    {"lbrace", U'{', Open},
+    {"rbrace", U'}', Close},
+    {"lbrack", U'[', Open},
+    {"rbrack", U']', Close},
+    {"therefore", U'∴', Relation},
+    {"because", U'∵', Relation},
+    {"nmid", U'∤', Relation},
+    {"nparallel", U'∦', Relation},
+    {"prec", U'≺', Relation},
+    {"succ", U'≻', Relation},
+    {"preceq", U'⪯', Relation},
+    {"succeq", U'⪰', Relation},
+    {"subsetneq", U'⊊', Relation},
+    {"supsetneq", U'⊋', Relation},
+    {"nsubseteq", U'⊈', Relation},
+    {"nsupseteq", U'⊉', Relation},
+    {"coloneqq", U'≔', Relation},
+    {"eqqcolon", U'≕', Relation},
+    {"bullet", U'∙', Binary},
+    {"diamond", U'⋄', Binary},
+    {"wedge", U'∧', Binary},
+    {"vee", U'∨', Binary},
+    {"lnot", U'¬'},
+    {"uplus", U'⊎', Binary},
+    {"sqcup", U'⊔', Binary},
+    {"sqcap", U'⊓', Binary},
+    {"longrightarrow", U'⟶', Relation},
+    {"longleftarrow", U'⟵', Relation},
+    {"longleftrightarrow", U'⟷', Relation},
+    {"Longrightarrow", U'⟹', Relation},
+    {"Longleftarrow", U'⟸', Relation},
+    {"Longleftrightarrow", U'⟺', Relation},
+    {"longmapsto", U'⟼', Relation},
+    {"nearrow", U'↗', Relation},
+    {"searrow", U'↘', Relation},
+    {"swarrow", U'↙', Relation},
+    {"nwarrow", U'↖', Relation},
+    {"hookrightarrow", U'↪', Relation},
+    {"hookleftarrow", U'↩', Relation},
+    {"gets", U'←', Relation},
+    {"aleph", U'ℵ'},
+    {"hbar", U'ℏ'},
+    {"ell", U'ℓ'},
+    {"imath", U'ı'},
+    {"jmath", U'ȷ'},
+    {"Re", U'ℜ'},
+    {"Im", U'ℑ'},
+    {"wp", U'℘'},
+    {"complement", U'∁'},
+    {"prime", U'′'},
+    {"degree", U'°'},
+    {"square", U'□'},
+    {"blacksquare", U'■'},
+    {"checkmark", U'✓'},
+    {"int", U'∫', Operator, Integral},
+    {"iint", U'∬', Operator, Integral},
+    {"iiint", U'∭', Operator, Integral},
+    {"oint", U'∮', Operator, Integral},
+    {"sum", U'∑', Operator, LargeLimits},
+    {"prod", U'∏', Operator, LargeLimits},
+    {"bigcap", U'⋂', Operator, LargeLimits},
+    {"bigcup", U'⋃', Operator, LargeLimits},
+    {"coprod", U'∐', Operator, LargeLimits},
+    {"bigwedge", U'⋀', Operator, LargeLimits},
+    {"bigvee", U'⋁', Operator, LargeLimits},
+    {"bigoplus", U'⨁', Operator, LargeLimits},
+    {"bigotimes", U'⨂', Operator, LargeLimits},
+    {"bigsqcup", U'⨆', Operator, LargeLimits},
+    {"biguplus", U'⨄', Operator, LargeLimits}};
+
+inline constexpr std::string_view limit_functions[] = {
+    "lim", "limsup", "liminf", "min", "max", "sup", "inf"};
 
 inline constexpr std::string_view functions[] = {
     "sin",    "cos",  "tan",  "cot",  "sec",    "csc",    "arcsin", "arccos",

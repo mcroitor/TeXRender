@@ -34,11 +34,21 @@ int Gap(MathClass left, MathClass right, int em) {
     return Mu(3, em);
   return std::max(1, em / 11);
 }
-Box Row(const Node& node, int em, Measure measure) {
+struct Context {
+  int em;
+  Measure measure;
+  bool block = false;
+  Context Script() const { return {Smaller(em), measure}; }
+};
+Box Typeset(const Node& node, Context ctx);
+
+Box Row(const Node& node, Context ctx) {
   using enum MathClass;
+  const int em = ctx.em;
   Box result;
   int cursor = 0, left = 0, space = 0;
   MathClass previous = Open;
+  bool tight = false;
   for (const auto& child : node.children) {
     space += child.space_mu;
     if (child.kind == Kind::kSpace) continue;
@@ -47,13 +57,17 @@ Box Row(const Node& node, int em, Measure measure) {
         (previous == Open || previous == Relation || previous == Binary ||
          previous == Punctuation || previous == Operator))
       current = Ordinary;
-    if (!result.shapes.empty())
-      cursor += node.kind == Kind::kText ? std::max(1, em / 14)
+    if (!result.shapes.empty()) {
+      int gap = node.kind == Kind::kText ? std::max(1, em / 14)
                                          : Gap(previous, current, em);
+      if (tight || child.tight_dots) gap = std::max(1, gap / 2);
+      cursor += gap;
+    }
+    tight = child.tight_dots;
     cursor += Mu(space, em);
     space = 0;
     left = std::min(left, cursor);
-    auto part = Layout(child, em, measure);
+    auto part = Typeset(child, ctx);
     int advance = part.width;
     result.Place(std::move(part), cursor, 0);
     cursor += advance;
@@ -68,11 +82,14 @@ Box Row(const Node& node, int em, Measure measure) {
   }
   return result;
 }
-Box Base(const Node& node, int em, Measure measure) {
-  if (node.kind == Kind::kGlyph)
-    return measure(node.symbol, node.large ? em * 5 / 4 : em, 0);
+Box Base(const Node& node, Context ctx) {
+  const auto [em, measure, block] = ctx;
+  if (node.kind == Kind::kGlyph) {
+    const int large = block ? em * 3 / 2 : em * 5 / 4;
+    return measure(node.symbol, node.large ? large : em, 0);
+  }
   if (node.kind == Kind::kRow || node.kind == Kind::kText)
-    return Row(node, em, measure);
+    return Row(node, ctx);
   Box result;
   if (node.kind == Kind::kPrimes) {
     // The font's prime already sits above the x-height.
@@ -83,8 +100,9 @@ Box Base(const Node& node, int em, Measure measure) {
   const int rule = std::max(1, (em + 12) / 24);
   const int gap = std::max(1, em / 8);
   if (node.kind == Kind::kFraction) {
-    auto num = Layout(node.children[0], Smaller(em), measure);
-    auto den = Layout(node.children[1], Smaller(em), measure);
+    const Context part{block ? em : Smaller(em), measure};
+    auto num = Typeset(node.children[0], part);
+    auto den = Typeset(node.children[1], part);
     int width = std::max(num.width, den.width) + 2 * gap;
     int y = -em / 4 - rule / 2;
     int nx = (width - num.width) / 2, ny = y - gap - num.bottom;
@@ -94,43 +112,87 @@ Box Base(const Node& node, int em, Measure measure) {
     result.width = width;
     result.shapes.push_back({0, y, width, y + rule});
   } else {
-    auto body = Layout(node.children[0], em, measure);
+    auto body = Typeset(node.children[0], ctx);
     int y = body.top - gap - rule;
     auto root = measure(U'√', em, body.bottom - y + gap);
-    int edge = root.width, offset = y - root.top;
-    result.Place(std::move(root), 0, offset);
+    int start = 0;
+    if (!node.degree.empty()) {
+      auto degree = Typeset(node.degree.front(), ctx.Script().Script());
+      // The top-left third of the Latin Modern radical is clear of ink.
+      // Tuck the degree above the hook, even for a single narrow digit.
+      const int inset = root.width / 3;
+      start = std::max(0, degree.width - inset);
+      const int dx = start + inset - degree.width;
+      const int dy = y + (body.bottom - y) / 3 - degree.bottom;
+      result.Place(std::move(degree), dx, dy);
+    }
+    int edge = start + root.width, offset = y - root.top;
+    result.Place(std::move(root), start, offset);
     result.Place(std::move(body), edge + gap, 0);
     result.width += gap;
     result.shapes.push_back({edge - rule, y, result.width, y + rule});
   }
   return result;
 }
-}  // namespace
-
-Box Layout(const Node& node, int em, Measure measure) {
-  Box box = Base(node, em, measure);
+Box Typeset(const Node& node, Context ctx) {
+  Box box = Base(node, ctx);
+  if (node.upper.empty() && node.lower.empty()) return box;
+  const int em = ctx.em;
+  const Context script_ctx = ctx.Script();
+  if (ctx.block && node.limits) {
+    Box upper, lower;
+    if (!node.upper.empty()) upper = Typeset(node.upper.front(), script_ctx);
+    if (!node.lower.empty()) lower = Typeset(node.lower.front(), script_ctx);
+    const int width = std::max({upper.width, box.width, lower.width});
+    const int gap = std::max(1, em / 8);
+    const int above = box.top - gap - upper.bottom;
+    const int below = box.bottom + gap - lower.top;
+    Box result;
+    auto center = [&](Box& part, int y) {
+      int x = (width - part.width) / 2;
+      result.Place(std::move(part), x, y);
+    };
+    center(box, 0);
+    if (!upper.shapes.empty()) center(upper, above);
+    if (!lower.shapes.empty()) center(lower, below);
+    return result;
+  }
   const int x = box.width + std::max(1, em / 16);
   // Use common baselines for ordinary glyphs. Allow extra clearance for
   // tall bases and scripts extending beyond the usual ascender/descender.
   const int rise = std::max((em + 1) / 2, -box.top - em / 4);
   const int drop = std::max((em + 2) / 4, box.bottom);
-  const int script_em = Smaller(em);
+  const int script_em = script_ctx.em;
   int upper_bottom = 0;
   if (!node.upper.empty()) {
     const auto& upper = node.upper.front();
     bool primes = upper.kind == Kind::kPrimes;
-    auto script = Layout(upper, primes ? em : script_em, measure);
+    auto script =
+        Typeset(upper, primes ? Context{em, ctx.measure} : script_ctx);
     int y = primes ? std::min(0, box.top - script.top)
                    : -rise - std::max(0, script.bottom - script_em / 5);
     upper_bottom = y + script.bottom;
     box.Place(std::move(script), x, y);
   }
   if (!node.lower.empty()) {
-    auto script = Layout(node.lower.front(), script_em, measure);
+    auto script = Typeset(node.lower.front(), script_ctx);
     int y = drop + std::max(0, -script.top - (3 * script_em + 3) / 4);
     // A pair of 5 px scripts can otherwise share a pixel row after rounding.
     if (!node.upper.empty()) y = std::max(y, upper_bottom + 1 - script.top);
     box.Place(std::move(script), x, y);
+  }
+  return box;
+}
+}  // namespace
+
+Box Layout(const Formula& formula, const Options& options, Measure measure) {
+  const Context ctx{options.font_size, measure,
+                    options.formula_style == FormulaStyle::kBlock};
+  Box box = Typeset(formula.body, ctx);
+  if (formula.tag) {
+    auto tag = Typeset(*formula.tag, ctx);
+    int y = ctx.block ? (box.top + box.bottom - tag.top - tag.bottom) / 2 : 0;
+    box.Place(std::move(tag), box.width + ctx.em, y);
   }
   return box;
 }

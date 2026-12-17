@@ -41,6 +41,11 @@ struct Color {
   std::uint8_t b;  ///< Blue intensity.
 };
 
+/// @brief Variable and digit styles. Normal preserves math typography.
+enum class FontStyle { kNormal, kBold, kItalic, kBoldItalic };
+/// @brief Inline or display layout for operators, fractions and tags.
+enum class FormulaStyle { kLine, kBlock };
+
 /// @brief Layout and color settings shared by all output formats.
 struct Options {
   int font_size = 32;    ///< Base font size in pixels, from 8 to 256 inclusive.
@@ -49,6 +54,8 @@ struct Options {
 
   /// Background color. If unset, PNG and SVG are transparent and JPEG is white.
   std::optional<Color> background;
+  FontStyle font_style = FontStyle::kNormal;
+  FormulaStyle formula_style = FormulaStyle::kLine;
 };
 
 /// @brief Owned encoded image and its layout metrics in pixels.
@@ -70,7 +77,7 @@ enum class ErrorCode {
   kUnknownCommand,  ///< The command name is not supported.
   kSyntax,          ///< Malformed expression or unsupported input character.
   kLimit,           ///< Input length, nesting or image size exceeds a limit.
-  kInvalidOption,   ///< Invalid format, font size or padding.
+  kInvalidOption,   ///< Invalid format, style, font size or padding.
   kEncoding         ///< Image generation or encoding failed.
 };
 

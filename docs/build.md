@@ -21,6 +21,15 @@ cmake --install build/shared --prefix "$PWD/install-shared"
 ```
 
 Both variants export the same `TeXRender::TeXRender` CMake target.
+Use a fresh build directory when upgrading to 1.0.5, or pass
+`-DTEXRENDER_VERSION=1.0.5` to replace a cached package version.
+Rebuild consumers against the new `Options` layout. The standalone CLI
+uses `find_package(TeXRender 1.0.5 EXACT CONFIG REQUIRED)` by default.
+
+With Pillow installed and `rsvg-convert` on `PATH`, run
+`python tests/gallery.py build/Release/cli/texrender build/gallery` after
+the static Release build. The comparison sheet `build/gallery/styles.png`
+shows both formula modes for each font style.
 
 ## Linux x86-64
 

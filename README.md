@@ -8,6 +8,14 @@ command-line tool uses the same API.
 The library runs headlessly with an embedded math font. Rendering requires no
 TeX installation, browser, external processes, network access, or temporary files.
 
+## Version 1.0.5
+
+This release supports 240 named commands, indexed roots, explicit equation
+tags, four font styles and inline or block layout. Existing source using
+the default options keeps its previous appearance. **Rebuild applications
+with the library:** the two new fields change the ABI of `Options`, which
+is passed by value.
+
 ## Documentation
 
 - [Build and install](docs/build.md) — Linux and Windows, static and shared libraries, release packages.
@@ -21,6 +29,7 @@ Run these examples from the installed `bin` directory in Bash:
 ```sh
 ./texrender --help
 ./texrender 'E=mc^2'
+./texrender --formula-style block --font-style bold-italic --output result.svg '\sum_{i=1}^{n}\sqrt[i+1]{x_i}\tag{A.1}'
 ./texrender --format png --size 48 --padding 8 --color '#183153' --background transparent --output formula.png '\sum_{i=1}^{n}a_i'
 ./texrender --format jpeg --background '#FFFFFF' --output formula.jpg '\int_0^1 x^2 dx'
 ```
@@ -28,6 +37,8 @@ Run these examples from the installed `bin` directory in Bash:
 | Option | Accepted values | Default |
 |---|---|---|
 | `--format` | `svg`, `png`, `jpeg` | `svg`, regardless of file extension |
+| `--font-style` | `normal`, `bold`, `italic`, `bold-italic` | `normal` |
+| `--formula-style` | `line`, `block` | `line` |
 | `--size` | Integer from 8 to 256 px | `32` |
 | `--padding` | Integer from 0 to 1024 px per side | `4` |
 | `--color` | `#RRGGBB` | `#000000` |

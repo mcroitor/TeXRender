@@ -27,14 +27,20 @@ struct Node {
   Kind kind = Kind::kGlyph;
   MathClass math_class = MathClass::Ordinary;
   bool large = false;
+  bool limits = false;
+  bool tight_dots = false;
   int symbol = 0;
   int space_mu = 0;
   int primes = 0;
   std::vector<Node> children;
   // One optional node per slot, stored by value.
-  std::vector<Node> upper, lower;
+  std::vector<Node> upper, lower, degree;
 };
-std::variant<Node, Error> Parse(std::string_view input);
+struct Formula {
+  Node body;
+  std::optional<Node> tag;
+};
+std::variant<Formula, Error> Parse(std::string_view input, FontStyle style);
 
 // Ink rectangles use exclusive right and bottom coordinates.
 struct Shape {
@@ -49,6 +55,6 @@ struct Box {
   void Place(Box child, int dx, int dy);
 };
 using Measure = Box (*)(int symbol, int em, int stretch);
-Box Layout(const Node& node, int em, Measure measure);
+Box Layout(const Formula& formula, const Options& options, Measure measure);
 }  // namespace texrender::internal
 #endif

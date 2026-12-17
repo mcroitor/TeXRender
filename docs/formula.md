@@ -1,8 +1,8 @@
 # Supported formula syntax
 
 Pass **one UTF-8 math body** such as `E=mc^2`, without `$` delimiters.
-The API and CLI accept the same subset of TeX. Version 1.0.4 supports
-155 named commands (including aliases) and 12 single-character commands.
+The API and CLI accept the same subset of TeX. Version 1.0.5 supports
+240 named commands (including aliases) and 12 single-character commands.
 
 ## Supported elements
 
@@ -16,7 +16,8 @@ The API and CLI accept the same subset of TeX. Version 1.0.4 supports
 | Grouping                    | Nonempty `{...}`; braces are not printed                | `{a+b}^2`                        |
 | Superscripts and subscripts | `^`, `_`                                                | `x^2`, `a_i`, `a_i^2`, `x^{n+1}` |
 | Fractions                   | `\frac{numerator}{denominator}`                         | `\frac{1}{1+\frac{1}{x}}`        |
-| Square roots                | `\sqrt{expression}`                                     | `\sqrt{\frac{a}{b}}`             |
+| Roots | `\sqrt{expression}` or `\sqrt[degree]{expression}` | `\sqrt[n+1]{\frac{a}{b}}` |
+| Equation tags | One `\tag{caption}` before or after the body | `E=mc^2\tag{1}` |
 
 ## Supported symbols
 
@@ -39,8 +40,27 @@ The API and CLI accept the same subset of TeX. Version 1.0.4 supports
 |                 | `\top` `\bot` `\vdash` `\models` | ⊤ ⊥ ⊢ ⊨ |
 | Arrows          | `\to` `\rightarrow` `\leftarrow` `\leftrightarrow` `\mapsto` `\uparrow` `\downarrow` | → → ← ↔ ↦ ↑ ↓ |
 |                 | `\Rightarrow` `\Leftarrow` `\Leftrightarrow` `\implies` `\iff` | ⇒ ⇐ ⇔ ⟹ ⟺ |
-| Ellipsis        | `\dots`                                           | …                          |
+| Ellipsis | `\dots` `\ldots` `\cdots` `\vdots` `\ddots` `\iddots` | … … ⋯ ⋮ ⋱ ⋰ |
+| Semantic dots | `\dotsc` `\dotso` `\dotsb` `\dotsm` `\dotsi` | … … ⋯ ⋯ ⋯ |
+| Delimiters | `\langle` `\rangle` `\lfloor` `\rfloor` `\lceil` `\rceil` | ⟨ ⟩ ⌊ ⌋ ⌈ ⌉ |
+| | `\lVert` `\rVert` `\vert` `\Vert` | double, double, single, double bar |
+| | `\lbrace` `\rbrace` `\lbrack` `\rbrack` | { } [ ] |
+| Relations | `\therefore` `\because` `\nmid` `\nparallel` | ∴ ∵ ∤ ∦ |
+| | `\prec` `\succ` `\preceq` `\succeq` | ≺ ≻ ⪯ ⪰ |
+| | `\subsetneq` `\supsetneq` `\nsubseteq` `\nsupseteq` | ⊊ ⊋ ⊈ ⊉ |
+| | `\coloneqq` `\eqqcolon` | ≔ ≕ |
+| Operations | `\bullet` `\diamond` `\wedge` `\vee` `\lnot` `\uplus` `\sqcup` `\sqcap` | ∙ ⋄ ∧ ∨ ¬ ⊎ ⊔ ⊓ |
+| Arrows | `\longrightarrow` `\longleftarrow` `\longleftrightarrow` | ⟶ ⟵ ⟷ |
+| | `\Longrightarrow` `\Longleftarrow` `\Longleftrightarrow` `\longmapsto` | ⟹ ⟸ ⟺ ⟼ |
+| | `\nearrow` `\searrow` `\swarrow` `\nwarrow` `\hookrightarrow` `\hookleftarrow` `\gets` | ↗ ↘ ↙ ↖ ↪ ↩ ← |
+| Letters | `\aleph` `\hbar` `\ell` `\imath` `\jmath` `\Re` `\Im` `\wp` | ℵ ℏ ℓ ı ȷ ℜ ℑ ℘ |
+| Other | `\complement` `\prime` `\degree` `\square` `\blacksquare` `\checkmark` | ∁ ′ ° □ ■ ✓ |
 | Large operators | `\sum` `\int` `\prod` `\bigcap` `\bigcup`         | ∑ ∫ ∏ ⋂ ⋃                  |
+| | `\iint` `\iiint` `\oint` `\coprod` | ∬ ∭ ∮ ∐ |
+| | `\bigwedge` `\bigvee` `\bigoplus` `\bigotimes` `\bigsqcup` `\biguplus` | ⋀ ⋁ ⨁ ⨂ ⨆ ⨄ |
+
+`\dots` always gives low dots. Literal `...` gives three separate periods.
+Use `\int\dotsi\int` for tighter spacing around centered dots.
 
 Use the commands in the middle column, **not the Unicode symbols** shown on
 the right. For example, write `\alpha\leq\pi`, not `α≤π`.
@@ -66,6 +86,32 @@ Use `\operatorname{rank}(A)` for a custom upright function.
 `\mathrm{kg}`, `\mathbf{v}` and `\mathbb{R}` select upright, bold and
 double-struck letters. These four commands take a nonempty braced sequence
 of ASCII letters and digits. `\mathcal{O}` accepts only `A`–`Z`.
+
+Normal uses italic Latin variables and the Greek forms shown above.
+Bold uses upright bold variables, Italic uses math italic for both alphabets,
+and BoldItalic uses bold italic. Digits remain upright, bold in the two bold
+styles. This applies inside scripts, fractions and roots. Explicit alphabets,
+function names, tags and non-variable symbols keep their own styles.
+
+## Layout and tags
+
+`line` places scripts to the right. `block` enlarges large operators and
+centers limits above and below them, except for integrals, whose limits
+stay on the right. `\lim`, `\limsup`, `\liminf`, `\min`, `\max`, `\sup`
+and `\inf` also center their limits in block mode. A block fraction uses
+full-size inline arguments. Groups and radicands inherit the mode. Scripts
+and limits use reduced inline sizes down to 5 px.
+
+The optional root degree is a nonempty math expression, drawn at the second
+script size. Nested brackets and roots work: `\sqrt[\sqrt[3]{n}]{x}`.
+`\sqrt[2]{x}` prints the 2 explicitly.
+
+Place one `\tag{A.2}` at either end of a nonempty formula, outside groups
+and scripts. Use ASCII letters, digits, spaces and `.,:-+/*'`. Spaces are
+trimmed and collapsed. Empty captions, control characters, commands and
+nested braces are invalid. The upright caption appears in parentheses 1 em
+to the right, on the body baseline in line mode or vertically centered
+against the body in block mode. The caller supplies the number.
 
 ## Explicit spacing
 
@@ -96,13 +142,9 @@ Backslash followed by an ASCII space adds 1/3 em. `\quad` adds 1 em and
 - **An unbraced script consumes one symbol or one command with its arguments.**
   In `x^12`, only `1` is raised. Use `x^{12}` to raise both digits.
   `x^\frac{3}{2}` and `x^{\frac{3}{2}}` are equivalent.
-- **Large operators use inline limits.** All five accept zero, one, or two
-  limits, placed at the lower and upper right, as in `\sum_{i=1}^{n}a_i`
-  and `\int_0^1 x^2 dx`. Script sizes decrease to 5 px; deeper levels are
-  distinguished by position.
 
 TeXRender does not evaluate expressions or parse Markdown. Full TeX documents,
-macros, environments, matrices, multiline layout, indexed roots (`\sqrt[3]{x}`),
+macros, environments, matrices, multiline layout, automatic numbering,
 and unlisted commands such as `\left` and `\right` are unsupported.
 
 ## Limits

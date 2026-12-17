@@ -6,7 +6,7 @@ prefix when configuring your project.
 In your own `CMakeLists.txt`, link the exported target to your application:
 
 ```cmake
-find_package(TeXRender CONFIG REQUIRED)
+find_package(TeXRender 1.0.5 EXACT CONFIG REQUIRED)
 target_link_libraries(editor PRIVATE TeXRender::TeXRender)
 ```
 
@@ -20,7 +20,11 @@ a required `texrender::Format` (`kSvg`, `kPng`, or `kJpeg`), and optional
 #include <texrender/render.h>
 #include <iostream>
 int main() {
-  auto result = texrender::Render(R"(\sqrt{x^2+1})", texrender::Format::kPng);
+  texrender::Options options;
+  options.font_style = texrender::FontStyle::kBoldItalic;
+  options.formula_style = texrender::FormulaStyle::kBlock;
+  auto result = texrender::Render(R"(\sum_{i=1}^{n}\sqrt[i+1]{x_i}\tag{A.1})",
+                                  texrender::Format::kPng, options);
   if (auto* e = std::get_if<texrender::Error>(&result)) {
     std::cerr << e->message;
     if (e->position) std::cerr << " at byte " << *e->position;
@@ -43,6 +47,16 @@ the formula with a text baseline at `y`, draw its top edge at `y - image.baselin
 | `padding` | 0–1024 pixels per side | `4` |
 | `color` | `texrender::Color{r, g, b}` with 8-bit channels | Black |
 | `background` | Optional `texrender::Color` | Unset: transparent for SVG and PNG, white for JPEG |
+| `font_style` | `FontStyle::kNormal`, `kBold`, `kItalic`, `kBoldItalic` | `kNormal` |
+| `formula_style` | `FormulaStyle::kLine`, `kBlock` | `kLine` |
+
+The styles are independent. Include both in editor cache keys. Strip Markdown
+delimiters before calling `Render`; select `kLine` for `$...$` and `kBlock`
+for `$$...$$`. A tag contributes to the canvas, but `baseline` always refers
+to the body. See [formula layout](formula.md#layout-and-tags).
+
+Four-field aggregate initialization remains valid. Rebuild consumers when
+upgrading from 1.0.4 because `Options` has grown and is passed by value.
 
 ## Errors
 
@@ -56,5 +70,5 @@ to the input length means the parser reached the end of the expression.
 | `kUnknownCommand` | Unrecognized command name |
 | `kSyntax` | Malformed expression or unsupported character |
 | `kLimit` | Input, nesting, canvas, or output limit exceeded |
-| `kInvalidOption` | Invalid format, font size, or padding |
+| `kInvalidOption` | Invalid format, style, font size, or padding |
 | `kEncoding` | Image generation or encoding failed |

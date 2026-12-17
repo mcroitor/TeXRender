@@ -67,6 +67,24 @@ Action ParseOptions(const std::vector<std::string>& args, Arguments& a) {
         a.format = Format::kJpeg;
       else
         return Action::kInvalid;
+    } else if (key == "--font-style") {
+      if (value == "normal")
+        a.options.font_style = FontStyle::kNormal;
+      else if (value == "bold")
+        a.options.font_style = FontStyle::kBold;
+      else if (value == "italic")
+        a.options.font_style = FontStyle::kItalic;
+      else if (value == "bold-italic")
+        a.options.font_style = FontStyle::kBoldItalic;
+      else
+        return Action::kInvalid;
+    } else if (key == "--formula-style") {
+      if (value == "line")
+        a.options.formula_style = FormulaStyle::kLine;
+      else if (value == "block")
+        a.options.formula_style = FormulaStyle::kBlock;
+      else
+        return Action::kInvalid;
     } else if (key == "--size") {
       if (!Number(value, a.options.font_size)) return Action::kInvalid;
     } else if (key == "--padding") {
@@ -127,6 +145,8 @@ int main(int argc, char** argv) {
 Render one TeX math expression without surrounding dollar signs.
 
   --format svg|png|jpeg     Output format (default: svg)
+  --font-style STYLE        normal (default), bold, italic or bold-italic
+  --formula-style STYLE     line (default) or block
   --size N                  Font size in pixels, 8-256 (default: 32)
   --padding N               Padding per side, 0-1024 pixels (default: 4)
   --color #RRGGBB           Formula color (default: #000000)

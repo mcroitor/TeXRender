@@ -34,6 +34,26 @@ class Cli(unittest.TestCase):
             self.assertEqual((output.returncode, output.stdout), (0, b""))
             self.assertEqual(self.file.read_bytes(), expected)
 
+    def test_styles(self):
+        expr = r"\sum_i^n\sqrt[i+1]{x_i}\tag{A.1}"
+        subprocess.run([api, expr, "styled"], cwd=self.root, check=True)
+        font = ("--font-style", "bold-italic")
+        mode = ("--formula-style", "block")
+        for fmt in ("png", "jpeg", "svg"):
+            expected = (self.root / fmt).read_bytes()
+            args = ("--format", fmt, expr)
+            self.assertEqual(self.invoke(*font, *mode, *args).stdout, expected)
+            p = self.invoke(*mode, *font, *args, "--output", self.file)
+            self.assertEqual((p.returncode, p.stdout, p.stderr), (0, b"", b""))
+            self.assertEqual(self.file.read_bytes(), expected)
+        for key, value in (font, mode):
+            for args in ([expr, key], [expr, key, "unknown"],
+                         [key, value, key, value, expr]):
+                self.check_error(args, 2)
+        for bad in (r"x\tag{1}\tag{2}", r"\sqrt[]{x}", r"\tagx"):
+            self.check_error([bad], 3)
+        self.assertIn(b"byte 8", self.invoke(r"x\tag{1}\tag{2}").stderr)
+
     def test_examples(self):
         for args, magic in [
             (["png", "--size", "48", "--padding", "8", "--color", "#183153",
@@ -55,7 +75,8 @@ class Cli(unittest.TestCase):
     def test_help(self):
         help_text = self.invoke("--help").stdout
         for key in (b"Usage:", b"--format", b"--size", b"--padding", b"--color",
-                    b"--background", b"--output", b"--help"):
+                    b"--background", b"--output", b"--help", b"--font-style",
+                    b"--formula-style"):
             self.assertIn(key, help_text)
         for args in ([], ["--help"], ["--output", self.file, "--help"]):
             p = self.invoke(*args)

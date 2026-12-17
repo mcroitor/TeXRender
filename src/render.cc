@@ -181,15 +181,19 @@ Result Raster(const Box& box, Image image, const Options& options, bool jpeg) {
 
 Result Render(std::string_view formula, Format format, Options options) {
   if (options.font_size < 8 || options.font_size > 256 || options.padding < 0 ||
-      options.padding > 1024 ||
+      options.padding > 1024 || options.font_style < FontStyle::kNormal ||
+      options.font_style > FontStyle::kBoldItalic ||
+      options.formula_style < FormulaStyle::kLine ||
+      options.formula_style > FormulaStyle::kBlock ||
       (format != Format::kSvg && format != Format::kPng &&
        format != Format::kJpeg))
-    return Error{
-        ErrorCode::kInvalidOption, "Invalid format, font size or padding", {}};
-  auto parsed = internal::Parse(formula);
+    return Error{ErrorCode::kInvalidOption,
+                 "Invalid format, style, font size or padding",
+                 {}};
+  auto parsed = internal::Parse(formula, options.font_style);
   if (auto error = std::get_if<Error>(&parsed)) return *error;
-  auto box = internal::Layout(std::get<internal::Node>(parsed),
-                              options.font_size, MeasureGlyph);
+  auto box = internal::Layout(std::get<internal::Formula>(parsed), options,
+                              MeasureGlyph);
   int top = std::min(0, box.top), bottom = std::max(0, box.bottom);
   Image image{{},
               box.width + 2 * options.padding,
