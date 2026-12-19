@@ -8,6 +8,10 @@ command-line tool uses the same API.
 The library runs headlessly with an embedded math font. Rendering requires no
 TeX installation, browser, external processes, network access, or temporary files.
 
+The current [formula syntax](docs/formula.md) supports 245 named commands,
+including `\bmod`, `\pmod`, `\Pr` and automatically sized `\left…\right`
+delimiters. Short forms include `\mathbb E`, `\frac29` and `\sqrt m`.
+
 ## Version 1.0.5
 
 This release supports 240 named commands, indexed roots, explicit equation

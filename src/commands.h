@@ -253,7 +253,7 @@ inline constexpr std::string_view functions[] = {
     "sin",    "cos",  "tan",  "cot",  "sec",    "csc",    "arcsin", "arccos",
     "arctan", "sinh", "cosh", "tanh", "coth",   "tg",     "ctg",    "log",
     "ln",     "lg",   "exp",  "lim",  "limsup", "liminf", "max",    "min",
-    "sup",    "inf",  "det",  "gcd",  "arg",    "deg"};
+    "sup",    "inf",  "det",  "gcd",  "arg",    "deg",    "Pr"};
 
 inline constexpr std::pair<std::string_view, int> spaces[] = {
     {",", 3},     {":", 4},      {";", 5}, {"!", -3},

@@ -13,7 +13,9 @@ constexpr bool ValidCanvas(int width, int height) {
          width * height <= 16777216;
 }
 
-enum class Kind { kGlyph, kRow, kFraction, kRoot, kText, kSpace, kPrimes };
+enum class Kind {
+  kGlyph, kRow, kFraction, kRoot, kText, kSpace, kPrimes, kPmod, kDelimited
+};
 enum class MathClass {
   Ordinary,
   Binary,

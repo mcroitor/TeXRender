@@ -54,6 +54,45 @@ class Cli(unittest.TestCase):
             self.check_error([bad], 3)
         self.assertIn(b"byte 8", self.invoke(r"x\tag{1}\tag{2}").stderr)
 
+    def test_delimiters(self):
+        complexity = r"""O\left(L^2\sum_{r\ge 0}(r+1)(7/9)^r\right)
++O\left(n^2(7/9)^{\lfloor n/(4L)\rfloor}\right)=O(M)."""
+        for expr in (r"\lceil\sqrt m\rceil", complexity):
+            subprocess.run([api, expr], cwd=self.root, check=True)
+            for fmt in ("svg", "png", "jpeg"):
+                p = self.invoke("--format", fmt, expr)
+                self.assertEqual((p.returncode, p.stderr), (0, b""))
+                self.assertEqual(p.stdout, (self.root / fmt).read_bytes())
+        for expr in (r"\left(x", r"\right)", r"\left(x\right", r"\sqrt"):
+            self.check_error([expr], 3)
+
+    def test_probability(self):
+        compact = r"""\mathbb E X^2\le \mu+N^2/M^2\le\mu+4\mu^2,\qquad
+
+\Pr(X>0)\ge\frac{\mu^2}{\mathbb E X^2}\ge\frac29."""
+        full = r"""\mathbb{E} X^2\le \mu+N^2/M^2\le\mu+4\mu^2,\qquad
+\operatorname{Pr}(X>0)\ge\frac{\mu^2}{\mathbb{E} X^2}\ge\frac{2}{9}."""
+        for expr in (r"\Pr", r"\mathbb E", r"\frac29"):
+            with self.subTest(expr=expr):
+                self.assertEqual(self.invoke(expr).returncode, 0)
+        for font in ("normal", "bold", "italic", "bold-italic"):
+            for mode in ("line", "block"):
+                for fmt in ("svg", "png", "jpeg"):
+                    args = ("--size", "32", "--font-style", font,
+                            "--formula-style", mode, "--format", fmt)
+                    with self.subTest(args=args):
+                        a, b = self.invoke(*args, compact), self.invoke(*args, full)
+                        for p in (a, b):
+                            self.assertEqual((p.returncode, p.stderr), (0, b""))
+                            self.assertTrue(p.stdout)
+                        self.assertEqual(a.stdout, b.stdout)
+
+    def test_short_errors(self):
+        for expr, pos in [(r"\frac2", 6), (r"\pmod", 5), (r"x+\PrX", 2)]:
+            p = self.invoke(expr)
+            self.assertEqual((p.returncode, p.stdout), (3, b""))
+            self.assertIn(f"byte {pos}".encode(), p.stderr)
+
     def test_examples(self):
         for args, magic in [
             (["png", "--size", "48", "--padding", "8", "--color", "#183153",
