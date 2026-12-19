@@ -105,6 +105,20 @@ void Examples() {
         R"(P(A\cup B)=P(A)+P(B)-P(A\cap B))",
         R"(\lambda=\frac{c}{\nu})",
         R"(n!=\prod_{i=1}^{n}i)",
+        R"(17\bmod 5=2)",
+        R"(a_i\bmod n)",
+        R"((a+b)\bmod m)",
+        R"(\frac12\bmod n)",
+        R"(17\equiv 2\pmod{5})",
+        R"(a\equiv b\pmod n)",
+        R"(a^{p-1}\equiv 1\pmod{p})",
+        R"(x\equiv y\pmod{2^k+1})",
+        R"(\lceil x\rceil)",
+        R"(\lceil n/k\rceil)",
+        R"(\lceil\frac{n}{k}\rceil)",
+        R"(\lceil\log_2 n\rceil)",
+        R"(\lceil n/2\rceil+\lfloor n/2\rfloor=n)",
+        R"(\lceil n/k\rceil\bmod m)",
         R"(f''(x):[a;b],|x|<a/b*c>0\{\}\%\#\&\_)",
         R"(\operatorname{rank}(A)+\log_2 n+\mathbf{v}\,\mathrm{kg})"}) {
     auto svg = Good(text);
@@ -130,6 +144,12 @@ void Vocabulary() {
   std::set<std::string_view> names = {"sqrt",         "frac",   "tag",
                                       "operatorname", "mathbb", "mathcal",
                                       "mathrm",       "mathbf"};
+  CHECK(names.insert("bmod").second);
+  CHECK(names.insert("pmod").second);
+  CHECK(names.insert("left").second);
+  CHECK(names.insert("right").second);
+  Good("a\\bmod b");
+  Good("\\pmod{n}");
   for (auto symbol : catalog::symbols) {
     CHECK(names.insert(symbol.name).second);
     Good("\\" + std::string(symbol.name));
@@ -148,7 +168,7 @@ void Vocabulary() {
     ++named;
     Bad("\\" + std::string(name) + "xyz", ErrorCode::kUnknownCommand, 0);
   }
-  CHECK(named == 240 && names.size() == 252);
+  CHECK(named == 245 && names.size() == 257);
   for (auto [a, b] : {std::pair{"\\dots", "\\ldots"},
                       {"\\dotsc", "\\dotso"},
                       {"\\dotsm", "\\cdots"},
@@ -230,8 +250,102 @@ void Arguments() {
   Bad("x", ErrorCode::kInvalidOption, {}, o);
 }
 
+void ShortArguments() {
+  for (auto [short_form, full] : {
+           std::pair{R"(\mathbb EX)", R"(\mathbb{E}X)"},
+           {R"(\mathbb E^2)", R"(\mathbb{E}^2)"},
+           {R"(\mathbb 2x)", R"(\mathbb{2}x)"},
+           {R"(\frac29)", R"(\frac{2}{9})"},
+           {R"(\frac2{19})", R"(\frac{2}{19})"},
+           {R"(\frac{12}9)", R"(\frac{12}{9})"},
+           {R"(\frac 1 2)", R"(\frac{1}{2})"},
+           {R"(\frac xy)", R"(\frac{x}{y})"},
+           {R"(\frac\mu2)", R"(\frac{\mu}{2})"},
+           {R"(\frac123)", R"(\frac{1}{2}3)"},
+           {R"(\frac29.)", R"(\frac{2}{9}.)"},
+           {R"(x^\frac29)", R"(x^{\frac{2}{9}})"},
+           {R"(\frac12^2)", R"({\frac{1}{2}}^2)"},
+           {R"(\frac\sqrt[3]{x}\frac12)", R"(\frac{\sqrt[3]{x}}{\frac{1}{2}})"},
+           {R"(\pmod\frac12)", R"(\pmod{\frac{1}{2}})"},
+           {R"(\pmod n^2)", R"(\pmod{n}^2)"}})
+    CHECK(Good(short_form).bytes == Good(full).bytes);
+  for (auto [text, pos] : {
+           std::pair{"\\pmod", 5}, {"\\pmod{}", 6}, {"\\pmod{ }", 7},
+           {"\\pmod{n", 7}, {"\\frac2", 6}, {"\\frac{}2", 6},
+           {"\\mathbb", 7}, {"\\mathbb{}", 8}, {"\\mathbb +", 8},
+           {"\\frac2\\,", 8}, {"\\pmod\\tag{1}", 5}, {"\\sqrt", 5},
+           {"\\mathrm x", 8}, {"\\operatorname x", 14}})
+    Bad(text, ErrorCode::kSyntax, pos);
+  for (auto name : {"bmodn", "pmodn", "PrX", "pr", "mathbbE", "fracxy"})
+    Bad(std::string("x+\\") + name, ErrorCode::kUnknownCommand, 2);
+  std::string nested = "1";
+  for (int i = 0; i < 32; ++i) nested = "\\frac1" + nested;
+  Good(nested);
+  Bad("\\frac1" + nested, ErrorCode::kLimit, 32 * 6 + 5);
+
+  Options o;
+  o.font_size = 36;
+  o.padding = 0;
+  auto width = [&](std::string s) { return Good(s, Format::kSvg, o).width; };
+  CHECK(width("a\\bmod b") == width("a+b") - width("+") + width("\\mathrm{mod}"));
+  for (auto mode : {FormulaStyle::kLine, FormulaStyle::kBlock}) {
+    o.formula_style = mode;
+    int group = width("\\pmod n");
+    CHECK(group == width("(\\mathrm{mod}n)") - 3 + 12);
+    CHECK(width("a\\pmod n") == width("a") + group +
+          (mode == FormulaStyle::kLine ? 16 : 36));
+    CHECK(width("a\\,\\pmod n") == width("a\\pmod n") + 6);
+  }
+}
+
+void Delimiters() {
+  for (auto [a, b] : {
+           std::pair{R"(\lceil\sqrt m\rceil)", R"(\lceil\sqrt{m}\rceil)"},
+           {R"(\sqrt2^3)", R"(\sqrt{2}^3)"},
+           {R"(\sqrt[3]\frac12)", R"(\sqrt[3]{\frac12})"},
+           {R"(\sqrt\left(x+y\right))", R"(\sqrt{\left(x+y\right)})"},
+           {R"(\left.x\right.)", "x"},
+           {R"(\left|x\right|)", R"(\left\vert x\right\vert)"},
+           {R"(\left\|x\right\|)", R"(\left\Vert x\right\Vert)"}})
+    CHECK(Good(a).bytes == Good(b).bytes);
+  Good(R"(\left\{\left[\left(x\rightarrow y\right)\right]\right\}^2)");
+  Good(R"(\left.\frac12\right|_0^1)");
+  Good(R"(\left\langle x\right.)");
+  Good(R"(\sqrt[\left[n+1\right]]m)");
+  for (auto [text, pos] : {
+           std::pair{"\\left", 5}, {"\\left(x", 7}, {"\\left(x\\right", 13},
+           {"x\\right)", 1}, {"\\left(\\right)", 6}, {"\\left+x\\right)", 5},
+           {"\\left({x\\right)}", 8}, {"\\sqrt\\quad", 10}})
+    Bad(text, ErrorCode::kSyntax, pos);
+  std::string nested = "x";
+  for (int i = 0; i < 32; ++i) nested = "\\left(" + nested + "\\right)";
+  Good(nested);
+  Bad("\\left(" + nested + "\\right)", ErrorCode::kLimit, 32 * 6 + 5);
+}
+
+void Probability(Options o) {
+  const char* compact = R"(\mathbb E X^2\le \mu+N^2/M^2\le\mu+4\mu^2,\qquad
+
+\Pr(X>0)\ge\frac{\mu^2}{\mathbb E X^2}\ge\frac29.)";
+  const char* full = R"(\mathbb{E} X^2\le \mu+N^2/M^2\le\mu+4\mu^2,\qquad
+\operatorname{Pr}(X>0)\ge\frac{\mu^2}{\mathbb{E} X^2}\ge\frac{2}{9}.)";
+  CHECK(Good("\\Pr_i", Format::kSvg, o).bytes ==
+        Good("\\operatorname{Pr}_i", Format::kSvg, o).bytes);
+  auto reference = Good(full, Format::kSvg, o);
+  for (auto fmt : {Format::kSvg, Format::kPng, Format::kJpeg}) {
+    auto a = Good(compact, fmt, o), b = Good(full, fmt, o);
+    CHECK(a.bytes == b.bytes);
+    for (auto* image : {&a, &b})
+      CHECK(image->width == reference.width && image->height == reference.height &&
+            image->baseline == reference.baseline);
+  }
+}
+
 void Styles() {
   const char* formulas[] = {
+      R"(\lceil\sqrt m\rceil)",
+      R"(O\left(L^2\sum_{r\ge 0}(r+1)(7/9)^r\right)
++O\left(n^2(7/9)^{\lfloor n/(4L)\rfloor}\right)=O(M).)",
       R"(a_1,a_2,\ldots,a_n)",
       R"(1+2+\cdots+n=\frac{n(n+1)}{2})",
       R"(\vdots\quad\ddots\quad\iddots)",
@@ -262,6 +376,7 @@ void Styles() {
       CHECK(Good(fixed, Format::kSvg, o).bytes == Good(fixed).bytes);
     for (auto mode : {FormulaStyle::kLine, FormulaStyle::kBlock}) {
       o.formula_style = mode;
+      Probability(o);
       for (auto text : formulas) {
         auto svg = Good(text, Format::kSvg, o);
         for (auto fmt : {Format::kPng, Format::kJpeg}) {
@@ -304,6 +419,8 @@ int main(int argc, char** argv) {
   }
   Limits();
   Examples();
+  ShortArguments();
+  Delimiters();
   Vocabulary();
   Arguments();
   Styles();

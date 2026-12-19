@@ -13,6 +13,16 @@ if not __debug__:
 exe, directory = sys.argv[1:]
 root = Path(directory)
 root.mkdir(parents=True, exist_ok=True)
+probability = r"""\mathbb E X^2\le \mu+N^2/M^2\le\mu+4\mu^2,\qquad
+
+\Pr(X>0)\ge\frac{\mu^2}{\mathbb E X^2}\ge\frac29."""
+complexity = r"""O\left(L^2\sum_{r\ge 0}(r+1)(7/9)^r\right)
++O\left(n^2(7/9)^{\lfloor n/(4L)\rfloor}\right)=O(M)."""
+ceilings = [
+    r"\lceil x\rceil", r"\lceil n/k\rceil", r"\lceil\frac{n}{k}\rceil",
+    r"\lceil\log_2 n\rceil", r"\lceil n/2\rceil+\lfloor n/2\rfloor=n",
+    r"\lceil n/k\rceil\bmod m",
+]
 formulas = [
     "E=mc^2", "a_i^2+b_i^2=c_i^2", r"(x^2)^\frac{3}{2}=x^3",
     r"x_{1,2}=\frac{-b\pm\sqrt{b^2-4ac}}{2a}",
@@ -26,6 +36,11 @@ formulas = [
     r"T(n)=\mathcal{O}(n\log n)", r"P(A\cup B)=P(A)+P(B)-P(A\cap B)",
     r"\lambda=\frac{c}{\nu}", r"n!=\prod_{i=1}^{n}i",
     r"f''(x)+\operatorname{rank}(A)+\log_2 n", r"x\!y+\mathbf{v}\,\mathrm{kg}",
+    r"17\bmod 5=2", r"a_i\bmod n", r"(a+b)\bmod m",
+    r"17\equiv 2\pmod{5}", r"a\equiv b\pmod n",
+    r"a^{p-1}\equiv 1\pmod{p}", r"x\equiv y\pmod{2^k+1}",
+    *ceilings, probability, complexity, r"\lceil\sqrt m\rceil",
+    r"\left\{\left[\frac{a}{b}\right]\right\}\quad\left.\frac12\right|_0^1",
 ]
 
 
@@ -60,6 +75,45 @@ def bounds(expr, *args):
         result.append(decode(ET.tostring(doc), "svg").getbbox())
     return result
 
+
+for opening, closing in [("(", ")"), ("[", "]"), (r"\{", r"\}"),
+                         (r"\langle", r"\rangle"), (r"\lceil", r"\rceil"),
+                         (r"\lfloor", r"\rfloor"), (r"\vert", r"\vert"),
+                         (r"\Vert", r"\Vert")]:
+    expr = rf"\left{opening}\frac12\right{closing}"
+    left, *body, right = bounds(expr, "--formula-style", "block", "--padding", "0")
+    assert left[2] < min(p[0] for p in body)
+    assert right[0] > max(p[2] for p in body)
+    for side in (left, right):
+        assert side[1] <= min(p[1] for p in body)
+        assert side[3] >= max(p[3] for p in body)
+        assert side[3] - side[1] > 32
+
+for delimiter, left in [(r"\lceil", True), (r"\rceil", False)]:
+    alpha = decode(render(delimiter, "png", "--size", "64"), "png").getchannel("A")
+    ink = alpha.crop(alpha.getbbox())
+    w, h = ink.size
+    # The horizontal stroke is at the top; the stem is on the outer edge.
+    assert ink.crop((0, 0, w, h//2)).getbbox()[2] == w
+    stem = ink.crop((0, h//2, w, h)).getbbox()
+    assert stem[2] < w//2 if left else stem[0] > w//2
+
+for size in ("8", "64"):
+    for mode in ("line", "block"):
+        args = ("--size", size, "--formula-style", mode, "--padding")
+        for expr in ceilings[:4]:
+            opening, *body, closing = bounds(expr, *args, "0")
+            assert opening[2] <= min(p[0] for p in body)
+            assert closing[0] >= max(p[2] for p in body)
+        for expr in (*ceilings, probability, complexity, r"\lceil\sqrt m\rceil"):
+            for fmt in ("png", "svg"):
+                bare = decode(render(expr, fmt, *args, "0"), fmt)
+                padded = decode(render(expr, fmt, *args, "4"), fmt)
+                l, t, r, b = padded.getbbox()
+                assert min(l, t, padded.width-r, padded.height-b) >= 4
+                crop = padded.crop((4, 4, padded.width-4, padded.height-4))
+                assert bare.size == crop.size
+                assert bare.getchannel("A").tobytes() == crop.getchannel("A").tobytes()
 
 for size in ("32", "64"):
     for expr, stride, direction in (("a_i^2+b_i^2=c_i^2", 4, -1),

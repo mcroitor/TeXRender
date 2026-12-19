@@ -61,6 +61,7 @@ Box Row(const Node& node, Context ctx) {
       int gap = node.kind == Kind::kText ? std::max(1, em / 14)
                                          : Gap(previous, current, em);
       if (tight || child.tight_dots) gap = std::max(1, gap / 2);
+      if (child.kind == Kind::kPmod) gap = Mu(ctx.block ? 18 : 8, em);
       cursor += gap;
     }
     tight = child.tight_dots;
@@ -71,7 +72,7 @@ Box Row(const Node& node, Context ctx) {
     int advance = part.width;
     result.Place(std::move(part), cursor, 0);
     cursor += advance;
-    previous = current;
+    previous = child.kind == Kind::kDelimited ? Close : current;
   }
   // Signed advances may run backwards. Keep the full ink extent in the box.
   result.width = std::max(result.width, cursor + Mu(space, em));
@@ -91,6 +92,34 @@ Box Base(const Node& node, Context ctx) {
   if (node.kind == Kind::kRow || node.kind == Kind::kText)
     return Row(node, ctx);
   Box result;
+  if (node.kind == Kind::kDelimited) {
+    auto body = Typeset(node.children[1], ctx);
+    // Center both sides on the fraction axis, including scripts and limits.
+    const int axis = -em / 4;
+    const int radius = std::max(axis - body.top, body.bottom - axis);
+    const int height = std::clamp(2 * radius, em, 8192);
+    const int gap = std::max(1, em / 11);
+    auto side = [&](int symbol, int x) {
+      if (!symbol) return;
+      auto glyph = measure(symbol, em, height);
+      const int y = axis - (glyph.top + glyph.bottom) / 2;
+      result.Place(std::move(glyph), x, y);
+    };
+    side(node.children[0].symbol, 0);
+    const int x = result.width + (node.children[0].symbol ? gap : 0);
+    result.Place(std::move(body), x, 0);
+    side(node.children[2].symbol, result.width + gap);
+    return result;
+  }
+  if (node.kind == Kind::kPmod) {
+    result.Place(measure('(', em, 0), 0, 0);
+    result.Place(Typeset(node.children[0], ctx),
+                 result.width + Gap(MathClass::Open, MathClass::Ordinary, em), 0);
+    result.Place(Typeset(node.children[1], ctx), result.width + Mu(6, em), 0);
+    result.Place(measure(')', em, 0),
+                 result.width + Gap(MathClass::Ordinary, MathClass::Close, em), 0);
+    return result;
+  }
   if (node.kind == Kind::kPrimes) {
     // The font's prime already sits above the x-height.
     for (int i = 0; i < node.primes; ++i)
