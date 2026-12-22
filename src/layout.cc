@@ -83,6 +83,24 @@ Box Row(const Node& node, Context ctx) {
   }
   return result;
 }
+Box Delimit(Box body, int left, int right, Context ctx) {
+  Box result;
+  // Center both sides on the fraction axis, including scripts and limits.
+  const int axis = -ctx.em / 4;
+  const int radius = std::max(axis - body.top, body.bottom - axis);
+  const int height = std::clamp(2 * radius, ctx.em, 8192);
+  const int gap = std::max(1, ctx.em / 11);
+  auto side = [&](int symbol, int x) {
+    if (!symbol) return;
+    auto glyph = ctx.measure(symbol, ctx.em, height);
+    const int y = axis - (glyph.top + glyph.bottom) / 2;
+    result.Place(std::move(glyph), x, y);
+  };
+  side(left, 0);
+  result.Place(std::move(body), result.width + (left ? gap : 0), 0);
+  side(right, result.width + gap);
+  return result;
+}
 Box Base(const Node& node, Context ctx) {
   const auto [em, measure, block] = ctx;
   if (node.kind == Kind::kGlyph) {
@@ -92,25 +110,9 @@ Box Base(const Node& node, Context ctx) {
   if (node.kind == Kind::kRow || node.kind == Kind::kText)
     return Row(node, ctx);
   Box result;
-  if (node.kind == Kind::kDelimited) {
-    auto body = Typeset(node.children[1], ctx);
-    // Center both sides on the fraction axis, including scripts and limits.
-    const int axis = -em / 4;
-    const int radius = std::max(axis - body.top, body.bottom - axis);
-    const int height = std::clamp(2 * radius, em, 8192);
-    const int gap = std::max(1, em / 11);
-    auto side = [&](int symbol, int x) {
-      if (!symbol) return;
-      auto glyph = measure(symbol, em, height);
-      const int y = axis - (glyph.top + glyph.bottom) / 2;
-      result.Place(std::move(glyph), x, y);
-    };
-    side(node.children[0].symbol, 0);
-    const int x = result.width + (node.children[0].symbol ? gap : 0);
-    result.Place(std::move(body), x, 0);
-    side(node.children[2].symbol, result.width + gap);
-    return result;
-  }
+  if (node.kind == Kind::kDelimited)
+    return Delimit(Typeset(node.children[1], ctx), node.children[0].symbol,
+                   node.children[2].symbol, ctx);
   if (node.kind == Kind::kPmod) {
     result.Place(measure('(', em, 0), 0, 0);
     result.Place(Typeset(node.children[0], ctx),
@@ -128,17 +130,54 @@ Box Base(const Node& node, Context ctx) {
   }
   const int rule = std::max(1, (em + 12) / 24);
   const int gap = std::max(1, em / 8);
-  if (node.kind == Kind::kFraction) {
-    const Context part{block ? em : Smaller(em), measure};
+  if (node.kind == Kind::kAccent) {
+    auto body = Typeset(node.children[0], ctx);
+    auto mark = measure(node.symbol, em, 0);
+    const int width = std::max(body.width, mark.width);
+    const int y = body.top - std::max(1, em / 16) - mark.bottom;
+    const int x = (width - body.width) / 2;
+    const int mx = (width - mark.width) / 2;
+    result.Place(std::move(body), x, 0);
+    result.Place(std::move(mark), mx, y);
+    return result;
+  }
+  if (node.kind == Kind::kBoxed || node.kind == Kind::kOverline ||
+      node.kind == Kind::kUnderline) {
+    const bool frame = node.kind == Kind::kBoxed;
+    const int inset = gap + rule;
+    result.Place(Typeset(node.children[0], ctx), frame ? inset : 0, 0);
+    if (frame) result.width += inset;
+    const int w = result.width;
+    if (node.kind != Kind::kUnderline) {
+      result.top -= inset;
+      result.shapes.push_back({0, result.top, w, result.top + rule});
+    }
+    if (node.kind != Kind::kOverline) {
+      result.bottom += inset;
+      result.shapes.push_back({0, result.bottom - rule, w, result.bottom});
+    }
+    if (frame) {
+      result.shapes.push_back({0, result.top + rule, rule, result.bottom - rule});
+      result.shapes.push_back({w - rule, result.top + rule, w, result.bottom - rule});
+    }
+    return result;
+  }
+  if (node.kind == Kind::kFraction || node.kind == Kind::kBinomial) {
+    const bool display = node.fraction_style
+                             ? *node.fraction_style == FormulaStyle::kBlock
+                             : block;
+    const Context part{display ? em : Smaller(em), measure};
     auto num = Typeset(node.children[0], part);
     auto den = Typeset(node.children[1], part);
-    int width = std::max(num.width, den.width) + 2 * gap;
+    const bool binomial = node.kind == Kind::kBinomial;
+    int width = std::max(num.width, den.width) + (binomial ? 0 : 2 * gap);
     int y = -em / 4 - rule / 2;
     int nx = (width - num.width) / 2, ny = y - gap - num.bottom;
     int dx = (width - den.width) / 2, dy = y + rule + gap - den.top;
     result.Place(std::move(num), nx, ny);
     result.Place(std::move(den), dx, dy);
     result.width = width;
+    if (binomial) return Delimit(std::move(result), '(', ')', ctx);
     result.shapes.push_back({0, y, width, y + rule});
   } else {
     auto body = Typeset(node.children[0], ctx);

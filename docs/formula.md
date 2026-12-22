@@ -2,7 +2,7 @@
 
 Pass **one UTF-8 math body** such as `E=mc^2`, without `$` delimiters.
 The API and CLI accept the same subset of TeX:
-245 named commands (including aliases) and 12 single-character commands.
+257 named commands (including aliases) and 12 single-character commands.
 
 ## Supported elements
 
@@ -15,13 +15,34 @@ The API and CLI accept the same subset of TeX:
 | Primes                      | One or more apostrophes after a base                    | `f'(x)`, `f''(x)`, `f_i'`        |
 | Grouping                    | Nonempty `{...}`; braces are not printed                | `{a+b}^2`                        |
 | Superscripts and subscripts | `^`, `_`                                                | `x^2`, `a_i`, `a_i^2`, `x^{n+1}` |
-| Fractions                   | `\frac` followed by two arguments                       | `\frac{1}{1+\frac1x}`, `\frac29` |
+| Fractions | `\frac`, `\dfrac`, `\tfrac` | `\frac{1}{1+\frac1x}`, `\dfrac29` |
+| Binomial coefficients | `\binom`, `\dbinom`, `\tbinom` | `\binom{n}{k}`, `\tbinom nk` |
+| Frames and lines | `\boxed`, `\overline`, `\underline` | `\boxed{x=42}`, `\overline{AB}`, `\underline{x_i}` |
+| Accents | `\hat`, `\bar`, `\vec`, `\tilde` | `\hat x`, `\bar{y}`, `\vec v_i`, `\tilde z` |
 | Roots | `\sqrt` followed by an optional degree and one argument | `\sqrt m`, `\sqrt[n+1]{\frac{a}{b}}` |
 | Equation tags | One `\tag{caption}` before or after the body | `E=mc^2\tag{1}` |
 
+## Fractions, binomial coefficients and decorations
+
+`\frac` and `\binom` follow the surrounding style. A binomial stacks
+two arguments between automatically sized parentheses without a rule.
+`\dfrac` and `\dbinom` use full-size arguments at the current font size;
+`\tfrac` and `\tbinom` use reduced arguments. The override applies only
+to that fraction or binomial. For example:
+
+```latex
+\boxed{\binom{n}{k}=\dfrac{n!}{k!(n-k)!}}
+\dbinom{n+1}{k}=\tbinom{n}{k}+\tbinom{n}{k-1}
+```
+
+`\boxed` frames the whole argument. `\overline` and `\underline` span
+its full width. Accents use fixed-width marks centered over the argument:
+compare `\bar{AB}` with `\overline{AB}`. Use `\vec{x_i}` to include
+the index under the accent or `\vec{x}_i` to attach it afterward.
+
 ## Short arguments and probability
 
-Each argument of `\frac`, `\sqrt` or `\pmod` can be a nonempty
+Each argument of a fraction, binomial, decoration, `\sqrt` or `\pmod` can be a nonempty
 braced expression or one visible symbol, including a command with its
 required arguments. Spacing alone and `\tag` cannot serve as arguments.
 Each argument counts toward the nesting limit, even without braces.

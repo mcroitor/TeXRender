@@ -6,7 +6,7 @@ prefix when configuring your project.
 In your own `CMakeLists.txt`, link the exported target to your application:
 
 ```cmake
-find_package(TeXRender 1.0.5 EXACT CONFIG REQUIRED)
+find_package(TeXRender 1.0.6 EXACT CONFIG REQUIRED)
 target_link_libraries(editor PRIVATE TeXRender::TeXRender)
 ```
 

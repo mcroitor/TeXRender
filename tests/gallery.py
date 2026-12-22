@@ -40,6 +40,9 @@ formulas = [
     r"17\equiv 2\pmod{5}", r"a\equiv b\pmod n",
     r"a^{p-1}\equiv 1\pmod{p}", r"x\equiv y\pmod{2^k+1}",
     *ceilings, probability, complexity, r"\lceil\sqrt m\rceil",
+    r"\boxed{\binom nk=\dfrac{n!}{k!(n-k)!}}",
+    r"\dbinom{n+1}k=\tbinom nk+\binom n{k-1}",
+    r"\overline{\hat x+\bar y}=\underline{\tfrac{\vec v_i}{\tilde z^2}}",
     r"\left\{\left[\frac{a}{b}\right]\right\}\quad\left.\frac12\right|_0^1",
 ]
 
@@ -161,6 +164,20 @@ num, den, line = bounds(r"\frac{a}{b}")
 for part in (num, den):
     assert abs(part[0]+part[2]-line[0]-line[2]) <= 2
 assert num[3] < line[1] and den[1] > line[3]
+for size in ("8", "32", "256"):
+    args = ("--size", size, "--padding", "0")
+    left, num, den, right = bounds(r"\binom nk", *args)
+    assert left[2] < min(num[0], den[0]) and max(num[2], den[2]) < right[0]
+    assert num[3] < den[1]
+    for cmd in ("hat", "bar", "vec", "tilde", "overline"):
+        base, accent = bounds("\\" + cmd + " x", *args)
+        assert accent[3] < base[1]
+        assert abs(accent[0]+accent[2]-base[0]-base[2]) <= 3
+    base, line = bounds(r"\underline g", *args)
+    assert base[3] < line[1]
+    base, top, bottom, left, right = bounds(r"\boxed g", *args)
+    assert top[3] < base[1] and base[3] < bottom[1]
+    assert left[2] < base[0] and base[2] < right[0]
 sign, a, b, bar = bounds(r"\sqrt{ab}")
 assert bar[0] <= sign[2] and bar[2] >= b[2] and bar[3] < min(a[1], b[1])
 base, num, den, line, neighbor = bounds(r"x^\frac{3}{2}x")
