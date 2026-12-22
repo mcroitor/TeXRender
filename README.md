@@ -8,9 +8,24 @@ command-line tool uses the same API.
 The library runs headlessly with an embedded math font. Rendering requires no
 TeX installation, browser, external processes, network access, or temporary files.
 
-The current [formula syntax](docs/formula.md) supports 245 named commands,
+The current [formula syntax](docs/formula.md) supports 260 named commands,
 including `\bmod`, `\pmod`, `\Pr` and automatically sized `\left…\right`
 delimiters. Short forms include `\mathbb E`, `\frac29` and `\sqrt m`.
+
+## Version 1.0.7
+
+Use `\binom`, `\dbinom` and `\tbinom` for binomial coefficients and
+`\dfrac` and `\tfrac` to choose a fraction style within a formula.
+Decorate expressions with `\boxed`, `\overline`, `\underline`, `\hat`,
+`\bar`, `\vec`, `\tilde`, `\dot` and `\ddot`. Use `\overrightarrow`
+for a right arrow that grows with the expression underneath it.
+The public C++ API is unchanged from 1.0.6.
+
+```latex
+\boxed{\binom{n}{k}=\dfrac{n!}{k!(n-k)!}}
+m\ddot x+c\dot x+kx=0
+\overrightarrow{AB}+\overrightarrow{BC}=\overrightarrow{AC}
+```
 
 ## Version 1.0.5
 

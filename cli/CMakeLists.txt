@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 project(TeXRenderDemo LANGUAGES CXX)
 if(PROJECT_IS_TOP_LEVEL)
-  set(TEXRENDER_VERSION "1.0.5" CACHE STRING "Required TeXRender version")
+  set(TEXRENDER_VERSION "1.0.7" CACHE STRING "Required TeXRender version")
   find_package(TeXRender ${TEXRENDER_VERSION} EXACT CONFIG REQUIRED)
 endif()
 add_executable(texrender_cli main.cc)

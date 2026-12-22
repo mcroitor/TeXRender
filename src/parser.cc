@@ -281,10 +281,24 @@ class Parser {
         Word(node.children.emplace_back(), "mod", MathClass::Ordinary);
         return Argument(node.children.emplace_back(), depth + 1);
       }
-      if (name == "frac") {
-        node.kind = Kind::kFraction;
+      if (name == "frac" || name == "dfrac" || name == "tfrac" ||
+          name == "binom" || name == "dbinom" || name == "tbinom") {
+        node.kind = name.ends_with("binom") ? Kind::kBinomial : Kind::kFraction;
+        if (name.front() == 'd') node.fraction_style = FormulaStyle::kBlock;
+        if (name.front() == 't') node.fraction_style = FormulaStyle::kLine;
         return Argument(node.children.emplace_back(), depth + 1) &&
                Argument(node.children.emplace_back(), depth + 1);
+      }
+      if (name == "boxed" || name == "overline" || name == "underline") {
+        node.kind = name == "boxed" ? Kind::kBoxed
+                    : name == "overline" ? Kind::kOverline : Kind::kUnderline;
+        return Argument(node.children.emplace_back(), depth + 1);
+      }
+      for (const auto& accent : catalog::accents) {
+        if (name != accent.name) continue;
+        node.kind = Kind::kAccent;
+        node.symbol = accent.codepoint;
+        return Argument(node.children.emplace_back(), depth + 1);
       }
       if (name == "sqrt") {
         node.kind = Kind::kRoot;

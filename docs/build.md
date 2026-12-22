@@ -21,10 +21,11 @@ cmake --install build/shared --prefix "$PWD/install-shared"
 ```
 
 Both variants export the same `TeXRender::TeXRender` CMake target.
-Use a fresh build directory when upgrading to 1.0.5, or pass
-`-DTEXRENDER_VERSION=1.0.5` to replace a cached package version.
-Rebuild consumers against the new `Options` layout. The standalone CLI
-uses `find_package(TeXRender 1.0.5 EXACT CONFIG REQUIRED)` by default.
+Use a fresh build directory when upgrading to 1.0.7, or pass
+`-DTEXRENDER_VERSION=1.0.7` to replace a cached package version.
+Rebuild consumers when upgrading from 1.0.4 or earlier because `Options`
+changed in 1.0.5. The standalone CLI uses
+`find_package(TeXRender 1.0.7 EXACT CONFIG REQUIRED)` by default.
 
 With Pillow installed and `rsvg-convert` on `PATH`, run
 `python tests/gallery.py build/Release/cli/texrender build/gallery` after

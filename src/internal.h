@@ -14,7 +14,8 @@ constexpr bool ValidCanvas(int width, int height) {
 }
 
 enum class Kind {
-  kGlyph, kRow, kFraction, kRoot, kText, kSpace, kPrimes, kPmod, kDelimited
+  kGlyph, kRow, kFraction, kRoot, kText, kSpace, kPrimes, kPmod, kDelimited,
+  kBinomial, kBoxed, kOverline, kUnderline, kAccent
 };
 enum class MathClass {
   Ordinary,
@@ -31,6 +32,7 @@ struct Node {
   bool large = false;
   bool limits = false;
   bool tight_dots = false;
+  std::optional<FormulaStyle> fraction_style;
   int symbol = 0;
   int space_mu = 0;
   int primes = 0;

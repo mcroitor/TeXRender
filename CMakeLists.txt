@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-set(TEXRENDER_VERSION "1.0.5" CACHE STRING "TeXRender package version (X.Y.Z)")
+set(TEXRENDER_VERSION "1.0.7" CACHE STRING "TeXRender package version (X.Y.Z)")
 project(TeXRender VERSION ${TEXRENDER_VERSION} LANGUAGES CXX)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)

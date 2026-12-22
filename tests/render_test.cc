@@ -148,6 +148,35 @@ void Vocabulary() {
   CHECK(names.insert("pmod").second);
   CHECK(names.insert("left").second);
   CHECK(names.insert("right").second);
+  Options block;
+  block.formula_style = FormulaStyle::kBlock;
+  for (auto name : {"frac", "binom"}) {
+    const auto base = std::string(name) + "12";
+    const auto line = Good("\\" + base);
+    const auto display = Good("\\" + base, Format::kSvg, block);
+    CHECK(display.height > line.height);
+    CHECK(Good("\\d" + base).bytes == display.bytes);
+    CHECK(Good("\\t" + base, Format::kSvg, block).bytes == line.bytes);
+  }
+  for (auto name : {"binom", "dbinom", "tbinom", "dfrac", "tfrac"}) {
+    CHECK(names.insert(name).second);
+    const auto cmd = "\\" + std::string(name);
+    CHECK(Good(cmd + " nk").bytes == Good(cmd + "{n}{k}").bytes);
+    Bad(cmd + "1", ErrorCode::kSyntax, cmd.size() + 1);
+  }
+  const auto x = Good("x");
+  for (auto name : {"boxed", "overline", "underline", "hat", "bar", "vec",
+                    "tilde", "dot", "ddot", "overrightarrow"}) {
+    CHECK(names.insert(name).second);
+    const auto cmd = "\\" + std::string(name);
+    const auto marked = Good(cmd + " x");
+    CHECK(marked.bytes == Good(cmd + "{x}").bytes);
+    CHECK(marked.height > x.height);
+    if (cmd == "\\underline") CHECK(marked.baseline == x.baseline);
+    else CHECK(marked.baseline > x.baseline);
+    Bad(cmd, ErrorCode::kSyntax, cmd.size());
+    Bad(cmd + "{}", ErrorCode::kSyntax, cmd.size() + 1);
+  }
   Good("a\\bmod b");
   Good("\\pmod{n}");
   for (auto symbol : catalog::symbols) {
@@ -168,7 +197,7 @@ void Vocabulary() {
     ++named;
     Bad("\\" + std::string(name) + "xyz", ErrorCode::kUnknownCommand, 0);
   }
-  CHECK(named == 245 && names.size() == 257);
+  CHECK(named == 260 && names.size() == 272);
   for (auto [a, b] : {std::pair{"\\dots", "\\ldots"},
                       {"\\dotsc", "\\dotso"},
                       {"\\dotsm", "\\cdots"},
@@ -352,6 +381,10 @@ void Styles() {
       R"(\lfloor n/2\rfloor+\lceil n/2\rceil=n)",
       R"(\lVert x\rVert^2=\langle x,x\rangle)",
       R"(A\coloneqq B\sqcup C)",
+      R"(\boxed{\binom nk=\dfrac{n!}{k!(n-k)!}})",
+      R"(\dbinom{n+1}k=\tbinom nk+\binom n{k-1})",
+      R"(\overline{\hat x+\bar y}=\underline{\tfrac{\vec v_i}{\tilde z^2}})",
+      R"(\ddot x+\dot x_i=\overrightarrow{AB}+\overrightarrow{\frac{a}{b}})",
       R"(\bigoplus_{i=1}^{n}V_i)",
       R"(\iint_D f(x,y)\,dx\,dy)",
       R"(\sqrt{\frac{\alpha^2+\beta^2}{\pi}})",
