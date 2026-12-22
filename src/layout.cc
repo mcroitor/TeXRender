@@ -133,6 +133,17 @@ Box Base(const Node& node, Context ctx) {
   if (node.kind == Kind::kAccent) {
     auto body = Typeset(node.children[0], ctx);
     auto mark = measure(node.symbol, em, 0);
+    if (node.symbol == U'→' && body.width > mark.width) {
+      // Latin Modern's arrow shaft is 40/1000 em thick, centered at 250/1000.
+      // Extend the shaft through its rounded end without scaling the tip.
+      const int extra = body.width - mark.width;
+      const int thickness = std::max(1, (em + 12) / 25);
+      const int top = -(em + 2 * thickness + 2) / 4;
+      Box arrow;
+      arrow.Place(std::move(mark), extra, 0);
+      arrow.shapes.push_back({0, top, extra + thickness, top + thickness});
+      mark = std::move(arrow);
+    }
     const int width = std::max(body.width, mark.width);
     const int y = body.top - std::max(1, em / 16) - mark.bottom;
     const int x = (width - body.width) / 2;

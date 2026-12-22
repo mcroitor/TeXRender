@@ -165,7 +165,8 @@ void Vocabulary() {
     Bad(cmd + "1", ErrorCode::kSyntax, cmd.size() + 1);
   }
   const auto x = Good("x");
-  for (auto name : {"boxed", "overline", "underline", "hat", "bar", "vec", "tilde"}) {
+  for (auto name : {"boxed", "overline", "underline", "hat", "bar", "vec",
+                    "tilde", "dot", "ddot", "overrightarrow"}) {
     CHECK(names.insert(name).second);
     const auto cmd = "\\" + std::string(name);
     const auto marked = Good(cmd + " x");
@@ -196,7 +197,7 @@ void Vocabulary() {
     ++named;
     Bad("\\" + std::string(name) + "xyz", ErrorCode::kUnknownCommand, 0);
   }
-  CHECK(named == 257 && names.size() == 269);
+  CHECK(named == 260 && names.size() == 272);
   for (auto [a, b] : {std::pair{"\\dots", "\\ldots"},
                       {"\\dotsc", "\\dotso"},
                       {"\\dotsm", "\\cdots"},
@@ -383,6 +384,7 @@ void Styles() {
       R"(\boxed{\binom nk=\dfrac{n!}{k!(n-k)!}})",
       R"(\dbinom{n+1}k=\tbinom nk+\binom n{k-1})",
       R"(\overline{\hat x+\bar y}=\underline{\tfrac{\vec v_i}{\tilde z^2}})",
+      R"(\ddot x+\dot x_i=\overrightarrow{AB}+\overrightarrow{\frac{a}{b}})",
       R"(\bigoplus_{i=1}^{n}V_i)",
       R"(\iint_D f(x,y)\,dx\,dy)",
       R"(\sqrt{\frac{\alpha^2+\beta^2}{\pi}})",

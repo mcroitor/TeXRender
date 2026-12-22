@@ -2,7 +2,7 @@
 
 Pass **one UTF-8 math body** such as `E=mc^2`, without `$` delimiters.
 The API and CLI accept the same subset of TeX:
-257 named commands (including aliases) and 12 single-character commands.
+260 named commands (including aliases) and 12 single-character commands.
 
 ## Supported elements
 
@@ -19,6 +19,8 @@ The API and CLI accept the same subset of TeX:
 | Binomial coefficients | `\binom`, `\dbinom`, `\tbinom` | `\binom{n}{k}`, `\tbinom nk` |
 | Frames and lines | `\boxed`, `\overline`, `\underline` | `\boxed{x=42}`, `\overline{AB}`, `\underline{x_i}` |
 | Accents | `\hat`, `\bar`, `\vec`, `\tilde` | `\hat x`, `\bar{y}`, `\vec v_i`, `\tilde z` |
+| Time derivatives | `\dot`, `\ddot` | `m\ddot x+c\dot x+kx=0` |
+| Extensible right arrow | `\overrightarrow` | `\overrightarrow{AB}` |
 | Roots | `\sqrt` followed by an optional degree and one argument | `\sqrt m`, `\sqrt[n+1]{\frac{a}{b}}` |
 | Equation tags | One `\tag{caption}` before or after the body | `E=mc^2\tag{1}` |
 
@@ -36,9 +38,13 @@ to that fraction or binomial. For example:
 ```
 
 `\boxed` frames the whole argument. `\overline` and `\underline` span
-its full width. Accents use fixed-width marks centered over the argument:
+its full width. `\overrightarrow` extends the shaft of a right arrow
+to cover a wide argument while keeping its tip at the current font size.
+Other accents use fixed-width marks centered over the argument:
 compare `\bar{AB}` with `\overline{AB}`. Use `\vec{x_i}` to include
 the index under the accent or `\vec{x}_i` to attach it afterward.
+The same grouping rules apply to `\dot` and `\ddot`: `\dot x_i` places
+one dot over `x`, while `\ddot{x_i}` centers two dots over the whole group.
 
 ## Short arguments and probability
 

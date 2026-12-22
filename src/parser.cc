@@ -294,10 +294,10 @@ class Parser {
                     : name == "overline" ? Kind::kOverline : Kind::kUnderline;
         return Argument(node.children.emplace_back(), depth + 1);
       }
-      if (name == "hat" || name == "bar" || name == "vec" || name == "tilde") {
+      for (const auto& accent : catalog::accents) {
+        if (name != accent.name) continue;
         node.kind = Kind::kAccent;
-        node.symbol = name == "hat" ? U'\u0302' : name == "bar" ? U'\u0304'
-                    : name == "vec" ? U'\u20D7' : U'\u0303';
+        node.symbol = accent.codepoint;
         return Argument(node.children.emplace_back(), depth + 1);
       }
       if (name == "sqrt") {

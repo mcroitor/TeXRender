@@ -16,6 +16,10 @@ struct SymbolDefinition {
 
 namespace catalog {
 using enum MathClass;
+inline constexpr SymbolDefinition accents[] = {
+    {"hat", U'\u0302'}, {"bar", U'\u0304'}, {"vec", U'\u20D7'},
+    {"tilde", U'\u0303'}, {"dot", U'\u0307'}, {"ddot", U'\u0308'},
+    {"overrightarrow", U'→'}};
 using enum Variant;
 inline constexpr SymbolDefinition literals[] = {
     {"+", U'+', Binary},
